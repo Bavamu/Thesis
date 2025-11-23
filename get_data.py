@@ -62,28 +62,6 @@ def get_list_of_nc(folder, time_strs, variable):
 
 def select_LBE_area(ds_field:xr.Dataset, LBE_bounds:tuple):
     lon_min, lon_max, lat_min, lat_max, z_min, z_max = LBE_bounds
-
-    # lon_vals = ds_field.isel(y = 0).nav_lon.values
-    # mask_lon = (lon_vals >= lon_min) & (lon_vals <= lon_max)
-    # lat_vals = ds_field.isel(x = 0).nav_lat.values
-    # mask_lat = (lat_vals >= lat_min) & (lat_vals <= lat_max)
-    # depth_vals = ds_field.deptht.values
-    # mask_depth = (depth_vals >= z_min) & (depth_vals <= z_max)
-    # return ds_field.isel(x=mask_lon, y=mask_lat, deptht=mask_depth)
-
-    # lon_vals = ds_field.nav_lon.values
-    # mask_lon = (lon_vals >= lon_min) & (lon_vals <= lon_max)
-    # #ds = ds_field.isel(x=mask_lon)
-    # lat_vals = ds_field.nav_lat.values
-    # mask_lat = (lat_vals >= lat_min) & (lat_vals <= lat_max)
-
-    # mask_2d = mask_lon & mask_lat
-    # ds = ds_field[mask_2d]
-    # #ds = ds.isel(y=mask_lat)
-    # depth_vals = ds_field.deptht.values
-    # mask_depth = (depth_vals >= z_min) & (depth_vals <= z_max)
-    # ds = ds.isel(deptht=mask_depth)
-
     mask_lat = (ds_field.nav_lat >= lat_min) & (ds_field.nav_lat <= lat_max)
     mask_lon = (ds_field.nav_lon >= lon_min) & (ds_field.nav_lon <= lon_max)
     mask_depth = (ds_field.deptht >= z_min) & (ds_field.deptht <= z_max)
@@ -111,30 +89,47 @@ def combine_field_nc(list_T_files, list_S_files, start, stop, LBE_bounds:tuple):
         
         ds_T = select_LBE_area(xr.open_dataset(T_file[0]), LBE_bounds)
         ds_S = select_LBE_area(xr.open_dataset(S_file[0]), LBE_bounds)
-        #print(ds_T.nav_lon.values)
-        #print(ds_S.nav_lon.values)
-        #print(np.any(ds_T['votemper'].nav_lon.values == ds_S["vosaline"].nav_lon.values))
-        #ds_combined = xr.Dataset({"T": ds_T['votemper'], "S": ds_S['vosaline']})
-        #ds_combined = ds_combined.expand_dims({'time': [ds_T.time_counter.values[0]]})
-        #ds_list.append(ds_combined)
 
         ds_T["S"] = ds_S['vosaline']
         ds_T = ds_T.rename({'votemper': 'temperature'})
         ds_T = ds_T.expand_dims({'time': [ds_T.time_counter.values]})
         
         ds_list.append(ds_T)
-        print(ds_T.dims)
+        #print(ds_T.dims)
     ds_field = xr.concat(ds_list, dim="time")
         
     return ds_field
 
+def save_field_to_zarr(ds_field:xr.Dataset, save_path:str, start:np.datetime64, stop:np.datetime64):
+    time_str = f"{np.datetime_as_string(start, unit='D')}_{np.datetime_as_string(stop, unit='D')}"
+    filename = f"fields_T_S_{time_str}.zarr"
+    ds_field.to_zarr(os.path.join(save_path, filename), mode='w')
+
+
 
 def add_T_S_to_particles(ds_particles, ds_field):
-    # Interpolate temperature and salinity from field dataset to particle locations
-    ds_particles = ds_particles.assign(
-        temperature=xr.interp(ds_particles, ds_field, method='nearest')['temperature'],
-        salinity=xr.interp(ds_particles, ds_field, method='nearest')['salinity']
-    )
+    time_values = ds_particles.isel(trajectory=0).time.values
+    Ntime = len(time_values)
+
+    # Ntraj = ds_particles.dims['trajectory']
+    # traj_indices = np.arange(0, Ntraj, 1, dtype=int)
+
+    T_xarr = xr.full_like(ds_particles.z, fill_value=np.nan)
+    S_xarr = xr.full_like(ds_particles.z, fill_value=np.nan)
+
+    for obs in range(Ntime):
+        time = time_values[obs]
+        lon_part = ds_particles.isel(obs=obs).lon.values
+        lat_part = ds_particles.isel(obs=obs).lat.values
+        depth_part = ds_particles.isel(obs=obs).z.values
+        ds_field_interp = ds_field.interp(time=time, nav_lon=lon_part, nav_lat=lat_part, deptht=depth_part, method='linear')
+    
+        print(ds_field_interp)
+        T_xarr.loc[dict(obs=obs)] = ds_field_interp['T'].values
+        S_xarr.loc[dict(obs=obs)] = ds_field_interp['S'].values
+
+    # ds_particles = ds_particles.assign(temperature=("time", T_values), salinity=("time", S_values))
+
     return ds_particles
 
 particle_folder = '//storage//shared//oceanparcels//output_data//data_Michael//EddyPlasticEntrainment//data//simulation//fibrel'
@@ -142,36 +137,41 @@ field_folder = '/storage/shared/oceanparcels/input_data/MOi/GLO12/'
 save_folder = './Data'
 
 start = datetime(2019, 1, 1)
-stop = datetime(2019, 1, 5)
+stop = datetime(2019, 1, 7)
 
+## Code to load particle data sets, extract water particles, and save them into new zarr files
 # time_strs = get_release_times(start, stop, period=7) 
 # sel_files = get_list_of_zarr(particle_folder, time_strs)
 
 # particle_ds = xr.open_mfdataset(sel_files, concat_dim="trajectory", combine="nested", engine='zarr')
 
-# field_files = get_list_of_nc(field_folder, time_strs, 'T')
-# field_ds = xr.open_mfdataset(field_files, concat_dim="time", combine="nested")
+# # Extract and save water particles from each zarr file into a new zarr file
+# save_zarr_to_zarr(sel_files, save_folder, water_only=True)
 
 ## Create a single zarr file with all water particles between start and stop dates
 # xarr = combine_zar(load_folder, time_strs)
 # xarr.to_zarr(fn)
 
-## Extract and save water particles from each zarr file into a new zarr file
-#convert_zar(load_folder, save_folder, time_strs)
-#convert_zar(load_folder, save_folder, ["2019-01-08"])
 
-## Study zarr files 
-# xarr1 = open_zar('//storage//shared//oceanparcels//output_data//data_Michael//EddyPlasticEntrainment//data//simulation//fibrel', ['2019-01-01'])
-# print(xarr1.time.isel(obs=0).values)
+## Code to get T and S fields in the LBE area
+# nc_T_files = get_list_of_nc(field_folder, get_release_times(start, stop, period=1), 'T')
+# nc_S_files = get_list_of_nc(field_folder, get_release_times(start, stop, period=1), 'S')
+# LBE_bounds = (-3.0, 9.0, 67.5, 71.5, 0.0, 1000.0)  # (lon_min, lon_max, lat_min, lat_max, z_min, z_max)
+# field_ds = combine_field_nc(nc_T_files, nc_S_files, np.datetime64(start), np.datetime64(stop), LBE_bounds)
+# save_field_to_zarr(field_ds, save_folder, np.datetime64(start), np.datetime64(stop))
 
-# xarr2 = open_zar('//storage//shared//oceanparcels//output_data//data_Michael//EddyPlasticEntrainment//data//simulation//fibrel', ['2020-07-14'])
-# print(xarr2.time.isel(obs=0).values)
+## Code to add T and S to particle dataset
+field_ds = xr.open_zarr(os.path.join(save_folder, 'fields_T_S_2019-01-01_2019-01-07.zarr'))
+#particle_ds = xr.open_mfdataset(os.path.join(save_folder, 'particles_2019-01-01.zarr'), engine='zarr')
 
-#print(get_release_times(start, stop, period=1))
-nc_T_files = get_list_of_nc(field_folder, get_release_times(start, stop, period=1), 'T')
-nc_S_files = get_list_of_nc(field_folder, get_release_times(start, stop, period=1), 'S')
-LBE_bounds = (-3.0, 9.0, 67.5, 71.5, 0.0, 1000.0)  # (lon_min, lon_max, lat_min, lat_max, z_min, z_max)
-field_ds = combine_field_nc(nc_T_files, nc_S_files, np.datetime64(start), np.datetime64(stop), LBE_bounds)
+#particle_ds = add_T_S_to_particles(particle_ds, field_ds)
+
+# DELETE: plot to check field points
+import matplotlib.pyplot as plt
+fig, ax = plt.subplots()
+ax.scatter(field_ds.isel(x=slice(0, 10),y=slice(0, 10),deptht=0).nav_lon, field_ds.isel(x=slice(0, 10),y=slice(0, 10),deptht=0).nav_lat, s=1)
+fig.savefig('field_points.png')
+
 #print(field_ds)
 
 ## Look at field datasets
