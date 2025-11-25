@@ -2,6 +2,8 @@ import xarray as xr
 import numpy as np
 from datetime import datetime, timedelta
 import os
+import xesmf as xe
+#from scipy.interpolate import RegularGridInterpolator
 
 def get_release_times(start, stop, period):
     time_strs = []
@@ -91,7 +93,7 @@ def combine_field_nc(list_T_files, list_S_files, start, stop, LBE_bounds:tuple):
         ds_S = select_LBE_area(xr.open_dataset(S_file[0]), LBE_bounds)
 
         ds_T["S"] = ds_S['vosaline']
-        ds_T = ds_T.rename({'votemper': 'temperature'})
+        ds_T = ds_T.rename({'votemper': 'T'})
         ds_T = ds_T.expand_dims({'time': [ds_T.time_counter.values]})
         
         ds_list.append(ds_T)
@@ -105,32 +107,52 @@ def save_field_to_zarr(ds_field:xr.Dataset, save_path:str, start:np.datetime64, 
     filename = f"fields_T_S_{time_str}.zarr"
     ds_field.to_zarr(os.path.join(save_path, filename), mode='w')
 
-
-
 def add_T_S_to_particles(ds_particles, ds_field):
-    time_values = ds_particles.isel(trajectory=0).time.values
-    Ntime = len(time_values)
+    if os.path.exists('weights_bilinear.nc'):
+        regridder = xe.Regridder(ds_field, ds_particles, 'bilinear', reuse_weights=True, filename='weights_bilinear.nc')
+    else:
+        regridder = xe.Regridder(ds_field, ds_particles, 'bilinear', reuse_weights=False, filename='weights_bilinear.nc')
 
-    # Ntraj = ds_particles.dims['trajectory']
-    # traj_indices = np.arange(0, Ntraj, 1, dtype=int)
+    ds_particles_T_S = regridder(ds_field[['T', 'S']])
+    print(ds_particles_T_S)
 
-    T_xarr = xr.full_like(ds_particles.z, fill_value=np.nan)
-    S_xarr = xr.full_like(ds_particles.z, fill_value=np.nan)
+# def add_T_S_to_particles(ds_particles, ds_field):
+#     time_values = ds_particles.isel(trajectory=0).time.values
+#     Ntime = len(time_values)
 
-    for obs in range(Ntime):
-        time = time_values[obs]
-        lon_part = ds_particles.isel(obs=obs).lon.values
-        lat_part = ds_particles.isel(obs=obs).lat.values
-        depth_part = ds_particles.isel(obs=obs).z.values
-        ds_field_interp = ds_field.interp(time=time, nav_lon=lon_part, nav_lat=lat_part, deptht=depth_part, method='linear')
+#     # Ntraj = ds_particles.dims['trajectory']
+#     # traj_indices = np.arange(0, Ntraj, 1, dtype=int)
+
+#     # T_xarr = xr.full_like(ds_particles.z, fill_value=np.nan)
+#     # S_xarr = xr.full_like(ds_particles.z, fill_value=np.nan)
+
+#     T_interpolator = RegularGridInterpolator(
+#         (ds_field.time.values, ds_field.deptht.values, ds_field.nav_lat.values, ds_field.nav_lon.values),
+#         ds_field['T'].values)
     
-        print(ds_field_interp)
-        T_xarr.loc[dict(obs=obs)] = ds_field_interp['T'].values
-        S_xarr.loc[dict(obs=obs)] = ds_field_interp['S'].values
+#     S_interpolator = RegularGridInterpolator(
+#         (ds_field.time.values, ds_field.deptht.values, ds_field.nav_lat.values, ds_field.nav_lon.values),
+#         ds_field['S'].values)
+    
+#     particle_ds["T"] = (("trajectory", "obs"), np.full(particle_ds["lon"].shape, np.nan))
+#     particle_ds["S"] = (("trajectory", "obs"), np.full(particle_ds["lon"].shape, np.nan))
+    
+#     #ds_particles = ds_particles.assign_coords(obs=np.arange(Ntime)) 
 
-    # ds_particles = ds_particles.assign(temperature=("time", T_values), salinity=("time", S_values))
+#     for obs in range(Ntime):
+#         time = time_values[obs]
+#         lon_part = ds_particles.isel(obs=obs).lon.values
+#         lat_part = ds_particles.isel(obs=obs).lat.values
+#         depth_part = ds_particles.isel(obs=obs).z.values
+#         #ds_field_interp = ds_field.interp(time=time, nav_lon=lon_part, nav_lat=lat_part, deptht=depth_part, method='linear')
+#         #ds_field_interp = ds_field.interp(time=time, method='linear')
 
-    return ds_particles
+
+#         #print(ds_field_interp)
+#         particle_ds["T"].loc[dict(obs=obs)] = T_interpolator(time, lon_part, lat_part, depth_part)
+#         particle_ds["S"].loc[dict(obs=obs)] = S_interpolator(time, lon_part, lat_part, depth_part)
+
+#     return ds_particles
 
 particle_folder = '//storage//shared//oceanparcels//output_data//data_Michael//EddyPlasticEntrainment//data//simulation//fibrel'
 field_folder = '/storage/shared/oceanparcels/input_data/MOi/GLO12/'
@@ -162,15 +184,17 @@ stop = datetime(2019, 1, 7)
 
 ## Code to add T and S to particle dataset
 field_ds = xr.open_zarr(os.path.join(save_folder, 'fields_T_S_2019-01-01_2019-01-07.zarr'))
-#particle_ds = xr.open_mfdataset(os.path.join(save_folder, 'particles_2019-01-01.zarr'), engine='zarr')
+#print(field_ds)
+particle_ds = xr.open_mfdataset(os.path.join(save_folder, 'particles_2019-01-01.zarr'), engine='zarr')
 
 #particle_ds = add_T_S_to_particles(particle_ds, field_ds)
 
 # DELETE: plot to check field points
-import matplotlib.pyplot as plt
-fig, ax = plt.subplots()
-ax.scatter(field_ds.isel(x=slice(0, 10),y=slice(0, 10),deptht=0).nav_lon, field_ds.isel(x=slice(0, 10),y=slice(0, 10),deptht=0).nav_lat, s=1)
-fig.savefig('field_points.png')
+# import matplotlib.pyplot as plt
+# fig, ax = plt.subplots()
+# ax.scatter(field_ds.isel(x=slice(0, 100, 10),y=slice(0, 100, 10),deptht=0).nav_lon, field_ds.isel(x=slice(0, 100, 10),y=slice(0, 100, 10),deptht=0).nav_lat, s=1)
+
+# fig.savefig('field_points.png')
 
 #print(field_ds)
 
@@ -190,3 +214,9 @@ fig.savefig('field_points.png')
 #print(np.min(xarr.nav_lon.values),np.max(xarr.nav_lon.values))
 #print(np.min(xarr_LBE.nav_lon.values),np.max(xarr_LBE.nav_lon.values))
 # %%
+# import matplotlib.pyplot as plt
+# fig, ax = plt.subplots()
+# ax.scatter(xarr.isel(x=slice(0, -1, 300),y=slice(0, -1, 400),deptht=0).nav_lon, xarr.isel(x=slice(0, -1, 300),y=slice(0, -1, 400),deptht=0).nav_lat, s=1)
+#print()
+
+#fig.savefig('field_global_points.png')
