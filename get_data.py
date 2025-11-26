@@ -184,8 +184,9 @@ stop = datetime(2019, 1, 7)
 
 ## Code to add T and S to particle dataset
 field_ds = xr.open_zarr(os.path.join(save_folder, 'fields_T_S_2019-01-01_2019-01-07.zarr'))
-#print(field_ds)
+print(field_ds)
 particle_ds = xr.open_mfdataset(os.path.join(save_folder, 'particles_2019-01-01.zarr'), engine='zarr')
+print(particle_ds)
 
 #particle_ds = add_T_S_to_particles(particle_ds, field_ds)
 
