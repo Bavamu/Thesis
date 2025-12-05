@@ -12,7 +12,11 @@ class VariablePlotSettings:
         self.colormap = colormap
 
     def get_label(self):
-        return f"{self.Desc} ${self.symbol}$ $\\mathrm{{[{self.unit}]}}$"
+        if self.symbol == '':
+            label = f"{self.Desc} $\\mathrm{{[{self.unit}]}}$"
+        else:
+            label = f"{self.Desc} ${self.symbol} \\mathrm{{[{self.unit}]}}$"
+        return label
     
     def capitalize_first(self, s):
         if not s:
@@ -22,9 +26,9 @@ class VariablePlotSettings:
 
 plot_settings_variables = {
     'T': VariablePlotSettings(
-        variable_name_dataset='T',
-        description='temperature',
-        symbol='T',
+        variable_name_dataset='votemper',
+        description='conservative temperature',
+        symbol='\Theta',
         unit='K',
         colormap=ocm.thermal),
     'S': VariablePlotSettings(
@@ -80,7 +84,14 @@ plot_settings_variables = {
         description='relative vorticity',
         symbol='\\omega',
         unit='s^{-1}',
-        colormap=ocm.curl)
+        colormap=ocm.curl),
+    "phy": VariablePlotSettings(
+        variable_name_dataset='phy',
+        description='phytoplankton concentration',
+        symbol='',
+        unit='mmol/m^{3}',
+        colormap=ocm.algae
+    ),
     }
 
 #print(plot_settings_variables['T'].get_label())  # Example usage
