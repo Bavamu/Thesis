@@ -1,0 +1,86 @@
+import cmocean.cm as ocm
+
+class VariablePlotSettings:
+    def __init__(self, variable_name_dataset, description, symbol, unit, colormap):
+        self.var_name_ds = variable_name_dataset
+
+        self.desc = description
+        self.Desc = self.capitalize_first(description)
+        self.symbol = symbol
+        self.unit = unit
+
+        self.colormap = colormap
+
+    def get_label(self):
+        return f"{self.Desc} ${self.symbol}$ $\\mathrm{{[{self.unit}]}}$"
+    
+    def capitalize_first(self, s):
+        if not s:
+            return s
+        return s[0].upper() + s[1:]
+
+
+plot_settings_variables = {
+    'T': VariablePlotSettings(
+        variable_name_dataset='T',
+        description='temperature',
+        symbol='T',
+        unit='K',
+        colormap=ocm.thermal),
+    'S': VariablePlotSettings(
+        variable_name_dataset='S',
+        description='salinity',
+        symbol='S',
+        unit='g/kg',
+        colormap=ocm.haline),
+    'aa': VariablePlotSettings(
+        variable_name_dataset='algae_amount',
+        description='algae amount',
+        symbol='', # CHECK!
+        unit='',
+        colormap=ocm.algae),
+    "dudx": VariablePlotSettings(
+        variable_name_dataset='dudx',
+        description='',
+        symbol='\\frac{\\partial u}{\\partial x}',
+        unit='s^{-1}',
+        colormap=ocm.delta),
+    "dvdx": VariablePlotSettings(
+        variable_name_dataset='dvdx',
+        description='',
+        symbol='\\frac{\\partial v}{\\partial x}',
+        unit='s^{-1}',
+        colormap=ocm.delta),
+    "dudy": VariablePlotSettings(
+        variable_name_dataset='dudy',
+        description='',
+        symbol='\\frac{\\partial u}{\\partial y}',
+        unit='s^{-1}',
+        colormap=ocm.delta),
+    "dvdy": VariablePlotSettings(
+        variable_name_dataset='dvdy',
+        description='',
+        symbol='\\frac{\\partial v}{\\partial y}',
+        unit='s^{-1}',
+        colormap=ocm.delta),
+    "ow_c": VariablePlotSettings(
+        variable_name_dataset='ow_c',
+        description='Okubo-Weiss parameter',
+        symbol='W',
+        unit='s^{-2}',
+        colormap=ocm.balance),
+    "ow_i": VariablePlotSettings(
+        variable_name_dataset='ow_i',
+        description='Okubo-Weiss parameter',
+        symbol='W',
+        unit='s^{-2}',
+        colormap=ocm.balance),
+    "vort": VariablePlotSettings(
+        variable_name_dataset='vort',
+        description='relative vorticity',
+        symbol='\\omega',
+        unit='s^{-1}',
+        colormap=ocm.curl)
+    }
+
+#print(plot_settings_variables['T'].get_label())  # Example usage
