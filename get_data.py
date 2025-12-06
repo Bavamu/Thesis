@@ -48,6 +48,7 @@ def save_zarr_to_zarr(list_of_zarr, save_path,water_only=True):
         ds.to_zarr(os.path.join(save_path, os.path.basename(zarr_file)), mode='w')
 
 #=========================================================================================================================
+# Function to get S and T field data
 def get_list_of_nc(folder, time_strs, variable):
     variable_substr = f"daily_{variable}"
 

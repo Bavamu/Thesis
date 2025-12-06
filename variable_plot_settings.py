@@ -89,9 +89,16 @@ plot_settings_variables = {
         variable_name_dataset='phy',
         description='phytoplankton concentration',
         symbol='',
-        unit='mmol/m^{3}',
+        unit='mmol \ m^{-3}',
         colormap=ocm.algae
     ),
+    "chl": VariablePlotSettings(
+        variable_name_dataset='chl',
+        description='chlorophyll concentration',
+        symbol='',
+        unit='mg \ m^{-3}',
+        colormap=ocm.algae
+    )
     }
 
 #print(plot_settings_variables['T'].get_label())  # Example usage

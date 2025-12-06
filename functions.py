@@ -49,7 +49,7 @@ def get_min_max_lon_lat(ds):
     #return [0.95*lon_min, 1.05*lon_max, 0.95*lat_min, 1.05*lat_max]
     return [lon_min, lon_max, lat_min, lat_max]
 
-def setup_map(ax, extent=None):
+def setup_map(ax, extent=None, xlocs=None, ylocs=None):
     if not extent:
         extent = [-5, 10.5, 67, 72.5]
     # If extent is provided, expand it by 5% on each side
@@ -60,7 +60,13 @@ def setup_map(ax, extent=None):
         extent[3] += 0.1
     ax.set_extent(extent, crs=ccrs.PlateCarree())
 
-    gl = ax.gridlines(draw_labels=True, linestyle='--', alpha=0.7)
+    # If xlocs, ylocs are not provided, let cartopy choose the locations 
+    # of the gridlines automatically. Ohterwise, use the provided locations.
+    if (xlocs is None) and (ylocs is None):
+        gl = ax.gridlines(draw_labels=True, linestyle='--', alpha=0.7)
+    else:
+        gl = ax.gridlines(draw_labels=True, linestyle='--', alpha=0.7,
+                          xlocs=xlocs, ylocs=ylocs)
     gl.top_labels = False
     gl.right_labels = False
     gl.xlabel_style = {'size': 14, 'color': 'black'} 
