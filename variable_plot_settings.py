@@ -98,6 +98,13 @@ plot_settings_variables = {
         symbol='',
         unit='mg \ m^{-3}',
         colormap=ocm.algae
+    ),
+    "no3": VariablePlotSettings(
+        variable_name_dataset='no3',
+        description='Nitrate concentration',
+        symbol='Z_{NO_3}',
+        unit='mmol \ m^{-3}', # CHECK!
+        colormap=ocm.matter
     )
     }
 
