@@ -1,12 +1,19 @@
 import numpy as np
 import xarray as xr
+import os
 import cartopy.crs as ccrs
+import re
 
+from scipy.spatial import ConvexHull
+from matplotlib.colors import BoundaryNorm
+
+#%% Functions for trajectories
 #---------------------------------------------------------------------------
-## Functions to select data based on time and depth criteria
+
+## Functions to select trajectory data based on time and depth criteria
 
 # Function to select data at a specific time or within a time range
-def select_time(ds, time):
+def select_traj_time(ds, time):
     time_values = ds.isel(trajectory=0).time.values
     if isinstance(time, np.datetime64):
         time_mask = (time_values == time)
@@ -17,7 +24,7 @@ def select_time(ds, time):
     return ds_sel
 
 # Function to select trajectories that stay within a given depth range for the entire simulation time. 
-def select_trajectories_in_depth_range(xarr, zrange):
+def select_traj_in_depth_range(xarr, zrange):
     #print(xarr['z'].shape)
     min_depth, max_depth = zrange
     z_mask = (xarr['z'] >= min_depth) & (xarr['z'] < max_depth)
@@ -26,22 +33,20 @@ def select_trajectories_in_depth_range(xarr, zrange):
     return xarr_sel
 
 # Function that combines time selection and depth range selection
-def select_particles_time_depth_range(xarr, zrange, time):
-    xarr_time_sel = select_time(xarr, time)
-    xarr_sel = select_trajectories_in_depth_range(xarr_time_sel, zrange)
+def select_traj_time_depth_range(xarr, zrange, time):
+    xarr_time_sel = select_traj_time(xarr, time)
+    xarr_sel = select_traj_in_depth_range(xarr_time_sel, zrange)
     return xarr_sel
 
-def sample_trajectories(xarr, Nsamples):
+# Function to randomly sample Nsamples trajectories from data set. 
+def sample_traj(xarr, Nsamples):
     # Random sampling of trajectories
     Ntraj = xarr.dims['trajectory']
     indices = np.random.randint(0, Ntraj - 1, Nsamples, dtype=int)
     return xarr.isel(trajectory=indices)
 
-#---------------------------------------------------------------------------
-## Functions for setting up maps with cartopy
-
-# Function to find min and max lon/lat 
-def get_min_max_lon_lat(ds):
+# Function to find min and max lon/lat from trajectory dataset
+def get_traj_min_max_lon_lat(ds):
     lon_min = ds['lon'].min().values
     lon_max = ds['lon'].max().values
     lat_min = ds['lat'].min().values
@@ -49,15 +54,139 @@ def get_min_max_lon_lat(ds):
     #return [0.95*lon_min, 1.05*lon_max, 0.95*lat_min, 1.05*lat_max]
     return [lon_min, lon_max, lat_min, lat_max]
 
+# Get lon, lat (np arrays) of particles inside eddy periphery (inside_eddy == 1) or eddy core (inside_eddy == 2)
+# Input dataset should only contain one time (obs).  
+def get_lon_lat_inside_eddy(ds_traj, inside_eddy: int):
+    mask = ds_traj['inside_eddy'].values == inside_eddy  # Note: shape = (Ntraj, 1)
+    if mask.ndim == 2:
+        mask = mask[:, 0] # Reduce to (Ntraj,)
+    lon = ds_traj['lon'].isel(trajectory=mask).values
+    lat = ds_traj['lat'].isel(trajectory=mask).values
+    return lon, lat
+
+# Get min and max lon and lat of particles inside eddy for one time (observation) in dataset. 
+def get_min_max_lon_lat_in_eddy_traj(ds_traj):
+    mask = ds_traj.inside_eddy.values > 0
+    mask = mask[:, 0]  # Reduce to (Ntraj,)
+    lon = ds_traj['lon'].isel(trajectory=mask).values
+    lat = ds_traj['lat'].isel(trajectory=mask).values
+
+    return np.min(lon), np.max(lon), np.min(lat), np.max(lat)
+
+# Get eddy center (mean lon and lat of particles inside eddy core) for one time (observation) in dataset.
+def get_eddy_center(ds_traj):
+    lon, lat = get_lon_lat_inside_eddy(ds_traj, inside_eddy=2)
+    return np.nanmean(lon), np.nanmean(lat)
+
+
+#---------------------------------------------------------------------------
+
+## Functions for plotting trajectory data 
+
+def plot_eddy_convex_hull(ax, ds_traj):
+    def get_convex_hull(ds, inside_eddy):
+        lon_inside, lat_inside = get_lon_lat_inside_eddy(ds, inside_eddy)
+        points = np.column_stack((lon_inside, lat_inside))
+        hull = ConvexHull(points)
+
+        # Extract hull vertices in CCW order
+        hull_points = points[hull.vertices]
+        # CLOSE the contour manually
+        hull_points_closed = np.vstack([hull_points, hull_points[0]])
+
+        return hull_points_closed
+    
+    hull_peri = get_convex_hull(ds_traj, inside_eddy=1)
+    hull_core = get_convex_hull(ds_traj, inside_eddy=2)
+
+    ax.plot(hull_peri[:, 0], hull_peri[:, 1], 'k--', lw=2, transform=ccrs.PlateCarree(), label='Eddy Periphery')
+    ax.plot(hull_core[:, 0], hull_core[:, 1], 'r--', lw=2, transform=ccrs.PlateCarree(), label='Eddy Core')
+
+
+def plot_traj_colored_by_inside_eddy(ax, ds):
+    for ii, ins_eddy in enumerate(["Outside", "Periphery", "Core"]):
+        lon, lat = get_lon_lat_inside_eddy(ds, ii)
+        ax.scatter(lon, lat, s=5, label=ins_eddy, transform=ccrs.PlateCarree())
+
+
+
+#%% Functions for fields
+#---------------------------------------------------------------------------
+
+## Functions to load field data
+
+# Function to load physical or BGC fields for a given date
+def load_field_data(folder:str, time:np.datetime64, var_name:str, var_type:str):
+    time_str = np.datetime_as_string(time, unit='D')
+
+    match var_type:
+        case "physical": variable_substr = f"psy4v3r1-daily_{var_name}"
+        case "bgc": variable_substr = f"biomer4v2r1-weekly_{var_name}"
+    
+    try:
+        ds = xr.open_mfdataset(os.path.join(folder, f"{variable_substr}_{time_str}.nc"))
+    except FileNotFoundError:
+        raise FileNotFoundError(f"No .nc files found in {folder} with '{time_str}' and '{variable_substr}' in the filename.")
+    
+    # Select LBE area
+    #ds = select_LBE_area(ds)
+    return ds
+
+#---------------------------------------------------------------------------
+
+## Functions to select field data 
+
+def select_area_fields(ds:xr.Dataset, bounds):
+    lon_min, lon_max, lat_min, lat_max = bounds
+    mask_lat = (ds.nav_lat >= lat_min) & (ds.nav_lat <= lat_max)
+    mask_lon = (ds.nav_lon >= lon_min) & (ds.nav_lon <= lon_max)
+    
+    mask = mask_lon & mask_lat
+    return ds.where(mask.compute(), drop=True)
+    
+def select_volume_fields(ds:xr.Dataset, bounds):
+    lon_min, lon_max, lat_min, lat_max, z_min, z_max = bounds
+    mask_lat = (ds.nav_lat >= lat_min) & (ds.nav_lat <= lat_max)
+    mask_lon = (ds.nav_lon >= lon_min) & (ds.nav_lon <= lon_max)
+    mask_depth = (ds.deptht >= z_min) & (ds.deptht <= z_max)
+    
+    mask = mask_lon & mask_lat & mask_depth
+    return ds.where(mask.compute(), drop=True)
+
+def select_area_fields(ds:xr.Dataset, bounds):
+    lon_min, lon_max, lat_min, lat_max = bounds
+    mask_lat = (ds.nav_lat >= lat_min) & (ds.nav_lat <= lat_max)
+    mask_lon = (ds.nav_lon >= lon_min) & (ds.nav_lon <= lon_max)
+    
+    mask = mask_lon & mask_lat
+    return ds.where(mask.compute(), drop=True)
+    
+def select_volume_fields(ds:xr.Dataset, bounds):
+    lon_min, lon_max, lat_min, lat_max, z_min, z_max = bounds
+    mask_lat = (ds.nav_lat >= lat_min) & (ds.nav_lat <= lat_max)
+    mask_lon = (ds.nav_lon >= lon_min) & (ds.nav_lon <= lon_max)
+    mask_depth = (ds.deptht >= z_min) & (ds.deptht <= z_max)
+    
+    mask = mask_lon & mask_lat & mask_depth
+    return ds.where(mask.compute(), drop=True)
+
+
+
+#%% Functions for plotting
+
+#---------------------------------------------------------------------------
+
+## Functions for setting up maps with cartopy
+
 def setup_map(ax, extent=None, xlocs=None, ylocs=None):
     if not extent:
         extent = [-5, 10.5, 67, 72.5]
     # If extent is provided, expand it by 5% on each side
-    else:
-        extent[0] -= 0.1
-        extent[1] += 0.1
-        extent[2] -= 0.1
-        extent[3] += 0.1
+    # else:
+    #     extent[0] -= 0.1
+    #     extent[1] += 0.1
+    #     extent[2] -= 0.1
+    #     extent[3] += 0.1
     ax.set_extent(extent, crs=ccrs.PlateCarree())
 
     # If xlocs, ylocs are not provided, let cartopy choose the locations 
@@ -71,4 +200,16 @@ def setup_map(ax, extent=None, xlocs=None, ylocs=None):
     gl.right_labels = False
     gl.xlabel_style = {'size': 14, 'color': 'black'} 
     gl.ylabel_style = {'size': 14, 'color': 'black'}
+
+#---------------------------------------------------------------------------
+## General plot functions
+def get_discrete_cmap(cmap, minvar, maxvar, num_colors):
+    # 1. Pick a cmocean colormap and discretize it
+    cmap_discrete = cmap.resampled(num_colors)
+
+    # 2. Define the boundaries
+    bounds = np.linspace(minvar, maxvar, num_colors+1)
+    norm = BoundaryNorm(bounds, num_colors)
+
+    return cmap_discrete, norm
 
