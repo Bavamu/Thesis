@@ -7,6 +7,8 @@ import re
 from scipy.spatial import ConvexHull
 from matplotlib.colors import BoundaryNorm
 
+np.random.seed(42)  # For reproducibility
+
 #%% Functions for trajectories
 #---------------------------------------------------------------------------
 
@@ -119,9 +121,13 @@ def plot_traj_colored_by_inside_eddy(ax, ds):
 def load_field_data(folder:str, time:np.datetime64, var_name:str, var_type:str):
     time_str = np.datetime_as_string(time, unit='D')
 
-    match var_type:
-        case "physical": variable_substr = f"psy4v3r1-daily_{var_name}"
-        case "bgc": variable_substr = f"biomer4v2r1-weekly_{var_name}"
+    # match var_type:
+    #     case "physical": variable_substr = f"psy4v3r1-daily_{var_name}"
+    #     case "bgc": variable_substr = f"biomer4v2r1-weekly_{var_name}"
+    if var_type == "physical":
+        variable_substr = f"psy4v3r1-daily_{var_name}"
+    elif var_type == "bgc":
+        variable_substr = f"biomer4v2r1-weekly_{var_name}"
     
     try:
         ds = xr.open_mfdataset(os.path.join(folder, f"{variable_substr}_{time_str}.nc"))
