@@ -8,8 +8,9 @@ import os
 from sklearn.pipeline import make_pipeline
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.preprocessing import StandardScaler
+from sklearn.metrics import confusion_matrix
 
-from functions import sample_traj
+#from functions import sample_traj
 
 def train_test_split_in_memory(df, var_list, ratios:list):
     def random_split(df, ratios:list):
@@ -131,12 +132,15 @@ load_folder = './Data'
 variables = ['dudx_linear', 'dvdx_linear', 'dudy_linear','dvdy_linear']
 
 #df = xr.open_mfdataset(os.path.join(load_folder, 'particles_2019-01-01.zarr')).to_dask_dataframe().dropna()
-# For testing, only use a subset of data
-ds = xr.open_mfdataset(os.path.join(load_folder, 'particles_2019-01-01.zarr'))
-ds = sample_traj(ds, 10000)
-df = ds.to_dataframe()
+# # For testing, only use a subset of data
+# ds = xr.open_mfdataset(os.path.join(load_folder, 'particles_2019-01-01.zarr'))
+# ds = sample_traj(ds, 10000)
+# df = ds.to_dataframe()
+# df.dropna(how='any', inplace=True)
+# del ds
+
+df = xr.open_mfdataset(os.path.join(load_folder, 'ds_test_ML.zarr')).to_dataframe()
 df.dropna(how='any', inplace=True)
-del ds
 
 #df = df.dropna()
 
@@ -152,10 +156,14 @@ print(np.any(np.isnan(Y_train)))
 
 pipeline = make_pipeline(
     StandardScaler(),
-    RandomForestClassifier(n_estimators=100, random_state=42)
+    RandomForestClassifier(n_estimators=100, random_state=42, n_jobs=8)
 )
 
 pipeline.fit(X_train[variables], Y_train)
 
-print("Train accuracy:", pipeline.score(X_train[variables], Y_train))
-print("Test accuracy:", pipeline.score(X_test[variables], Y_test))
+Y_pred = pipeline.predict(X_test[variables])
+
+#print("Train accuracy:", pipeline.score(X_train[variables], Y_train))
+#print("Test accuracy:", pipeline.score(X_test[variables], Y_test))
+confusion_matrix = confusion_matrix(Y_test, Y_pred)
+print("Confusion Matrix:\n", confusion_matrix)
