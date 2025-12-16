@@ -176,8 +176,6 @@ def select_volume_fields(ds:xr.Dataset, bounds):
     mask = mask_lon & mask_lat & mask_depth
     return ds.where(mask.compute(), drop=True)
 
-
-
 #%% Functions for plotting
 
 #---------------------------------------------------------------------------
