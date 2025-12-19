@@ -15,24 +15,7 @@ import numpy as np
 # from dask.distributed import Client
 # client = Client()  # even local client helps
 
-def sample_traj(xarr, Nsamples):
-    # Random sampling of trajectories
-    Ntraj = xarr.dims['trajectory']
-    indices = np.random.randint(0, Ntraj - 1, Nsamples, dtype=int)
-    return xarr.isel(trajectory=indices)
 
-# Get ratio of observations inside eddy core and periphery, and outside eddy for a given xarray dataset.
-def get_in_eddy_ratios(df):
-    total_obs = df.shape[0]
-    obs_in_core = (df['inside_eddy'] == 2).sum()
-    obs_in_peri = (df['inside_eddy'] == 1).sum()
-    obs_outside_eddy = (df['inside_eddy'] == 0).sum()
-
-    ratio_core = obs_in_core / total_obs
-    ratio_peri = obs_in_peri / total_obs
-    ratio_outside = obs_outside_eddy / total_obs
-
-    return ratio_core, ratio_peri, ratio_outside
 
 
 # frac_peri and frac_core are fractions of observations in eddy periphery and core, with respect to all observations (N)
