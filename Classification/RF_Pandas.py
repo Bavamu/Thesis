@@ -14,6 +14,26 @@ from sklearn.metrics import confusion_matrix, ConfusionMatrixDisplay
 from sklearn.model_selection import GridSearchCV
 from sklearn.model_selection import cross_val_score
 
+# Functions to sample the nmin outside eddy points closest to the eddy center
+def sample_outside_eddy(df, lon_center, lat_center, n_samples):
+    df_out = df[df.inside_eddy == 0].copy()
+    
+    # Calculate squared distances from the eddy center 
+    df_out['squared_distance'] = (df_out['lon'] - lon_center) ** 2 + (df_out['lat'] - lat_center) ** 2
+    
+    # Sort by squared distance in ascending order
+    df_out.sort_values(by='squared_distance', ascending=True, inplace=True)
+    
+    # Select the top n_samples closest points
+    #df_out_sampled = df_out.loc[df_out.index[:n_samples]]
+    df_out = df_out.loc[df_out.index[:n_samples]]
+    
+    # Drop the auxiliary column
+    #df_out_sampled.drop(columns=['squared_distance'], inplace=True)
+    df_out.drop(columns=['squared_distance'], inplace=True)
+    
+    return df_out
+
 # Function to get equally-sized datasets for inside eddy periphery, core, and outside eddy
 def get_datasets_in_eddy(df):
 
@@ -24,7 +44,12 @@ def get_datasets_in_eddy(df):
     n_core = df_core.shape[0]
     n_min = min(n_peri, n_core)
 
-    df_out = df[df['inside_eddy'] == 0].sample(n_min)
+    df_peri = df_peri.sample(n_min)
+    df_core = df_core.sample(n_min)
+
+    avg_lon_core = df_core['lon'].mean()
+    avg_lat_core = df_core['lat'].mean()
+    df_out = sample_outside_eddy(df, avg_lon_core, avg_lat_core, n_min)
 
     return df_peri, df_core, df_out
 
@@ -88,11 +113,16 @@ load_folder = './Data'
 #variables = ['dudx_linear', 'dvdx_linear', 'dudy_linear','dvdy_linear', 'T', 'S', 'zoo2', 'zoo', 'alk', 'bfe', 'caco3', 'chl', 'dchl', 'dfe', 'dic', 'doc', 'dsi', 'fe', 'goc', 'gsi', 'nchl', 'nfe', 'nh4', 'no3', 'nppv', 'o2', 'par', 'ph', 'phy2', 'phyc', 'phy', 'po4', 'poc', 'sfe']
 variables = ['dudx_linear', 'dvdx_linear', 'dudy_linear','dvdy_linear']
 
-df = xr.open_mfdataset(os.path.join(load_folder, 'ds_test_ML.zarr')).to_dataframe()
+#df = xr.open_mfdataset(os.path.join(load_folder, 'ds_test_ML.zarr')).to_dataframe()
+df = xr.open_mfdataset(os.path.join(load_folder, 'particles_2019-01-08.zarr')).to_dataframe()
 df.dropna(how='any', inplace=True)
 
 X_train, X_test, Y_train, Y_test = train_test_split_in_memory(df, variables, (0.75, 0.25))
 del df 
+
+fig, ax = plt.subplots(1, 1, figsize=(6, 4))
+ax.scatter(X_test['lon'], X_test['lat'], c=X_test['inside_eddy'], s=1)
+fig.savefig('test_data_distribution.png', dpi=300)
 
 #------------------------------------------------------------------------------------------------------
 ## Plot accuracy vs a hyperparameter while keeping others constant
