@@ -114,15 +114,16 @@ load_folder = './Data'
 variables = ['dudx_linear', 'dvdx_linear', 'dudy_linear','dvdy_linear']
 
 #df = xr.open_mfdataset(os.path.join(load_folder, 'ds_test_ML.zarr')).to_dataframe()
-df = xr.open_mfdataset(os.path.join(load_folder, 'particles_2019-01-08.zarr')).to_dataframe()
-df.dropna(how='any', inplace=True)
+df = xr.open_mfdataset(os.path.join(load_folder, 'particles_2019-01-01.zarr'))#.to_dataframe()
+print(df)
+#df.dropna(how='any', inplace=True)
 
-X_train, X_test, Y_train, Y_test = train_test_split_in_memory(df, variables, (0.75, 0.25))
-del df 
+# X_train, X_test, Y_train, Y_test = train_test_split_in_memory(df, variables, (0.75, 0.25))
+# del df 
 
-fig, ax = plt.subplots(1, 1, figsize=(6, 4))
-ax.scatter(X_test['lon'], X_test['lat'], c=X_test['inside_eddy'], s=1)
-fig.savefig('test_data_distribution.png', dpi=300)
+# fig, ax = plt.subplots(1, 1, figsize=(6, 4))
+# ax.scatter(X_test['lon'], X_test['lat'], c=X_test['inside_eddy'], s=1)
+# fig.savefig('test_data_distribution.png', dpi=300)
 
 #------------------------------------------------------------------------------------------------------
 ## Plot accuracy vs a hyperparameter while keeping others constant
