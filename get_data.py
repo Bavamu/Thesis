@@ -2,7 +2,7 @@ import xarray as xr
 import numpy as np
 from datetime import datetime, timedelta
 import os
-import xesmf as xe
+#import xesmf as xe
 #from scipy.interpolate import RegularGridInterpolator
 
 def get_release_times(start, stop, period):
@@ -160,16 +160,18 @@ field_folder = '/storage/shared/oceanparcels/input_data/MOi/GLO12/'
 save_folder = './Data'
 
 start = datetime(2019, 1, 1)
-stop = datetime(2019, 1, 7)
+stop = datetime(2019, 1, 2)
 
-## Code to load particle data sets, extract water particles, and save them into new zarr files
-# time_strs = get_release_times(start, stop, period=7) 
-# sel_files = get_list_of_zarr(particle_folder, time_strs)
+# Code to load particle data sets, extract water particles, and save them into new zarr files
+time_strs = get_release_times(start, stop, period=7) 
+sel_files = get_list_of_zarr(particle_folder, time_strs)
 
-# particle_ds = xr.open_mfdataset(sel_files, concat_dim="trajectory", combine="nested", engine='zarr')
+print(sel_files)
 
-# # Extract and save water particles from each zarr file into a new zarr file
-# save_zarr_to_zarr(sel_files, save_folder, water_only=True)
+#particle_ds = xr.open_mfdataset(sel_files, concat_dim="trajectory", combine="nested", engine='zarr')
+
+# Extract and save water particles from each zarr file into a new zarr file
+save_zarr_to_zarr(sel_files, save_folder, water_only=True)
 
 ## Create a single zarr file with all water particles between start and stop dates
 # xarr = combine_zar(load_folder, time_strs)
@@ -184,10 +186,9 @@ stop = datetime(2019, 1, 7)
 # save_field_to_zarr(field_ds, save_folder, np.datetime64(start), np.datetime64(stop))
 
 ## Code to add T and S to particle dataset
-field_ds = xr.open_zarr(os.path.join(save_folder, 'fields_T_S_2019-01-01_2019-01-07.zarr'))
-print(field_ds)
-particle_ds = xr.open_mfdataset(os.path.join(save_folder, 'particles_2019-01-01.zarr'), engine='zarr')
-print(particle_ds)
+# field_ds = xr.open_zarr(os.path.join(save_folder, 'fields_T_S_2019-01-01_2019-01-07.zarr'))
+# particle_ds = xr.open_mfdataset(os.path.join(save_folder, 'particles_2019-01-01.zarr'), engine='zarr')
+# print(particle_ds)
 
 #particle_ds = add_T_S_to_particles(particle_ds, field_ds)
 
