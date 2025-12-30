@@ -4,7 +4,7 @@
 #SBATCH -p normal
 #SBATCH -t 3-00:00:00
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=32
+#SBATCH --cpus-per-task=16
 #SBATCH --mem-per-cpu=2G
 #SBATCH -o /nethome/6281281/Thesis/RF_dask_Pandas.%j.o
 #SBATCH -e /nethome/6281281/Thesis/RF_dask_Pandas.%j.e
