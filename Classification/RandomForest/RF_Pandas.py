@@ -126,7 +126,7 @@ print(df)
 # fig.savefig('test_data_distribution.png', dpi=300)
 
 #------------------------------------------------------------------------------------------------------
-## Plot accuracy vs a hyperparameter while keeping others constant
+## Plot accuracy vs a hyperparameter while keeping other hyperparameters constant
 
 # cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
 
