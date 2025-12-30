@@ -35,6 +35,10 @@ def score(X_train, Y_train, model, kfolds=5):
     )
     return scores.mean()
 
+def acc_hyperparameter_plot(ax, hp_name, hp_values, acc_values):
+    ax.plot(hp_values, acc_values, marker='o')
+    ax.set_xlabel(hp_name)
+    ax.set_ylabel('Test Accuracy')
 
 
 #------------------- Main script -----------------------
@@ -83,9 +87,9 @@ if __name__ == '__main__':
     learning_rate_arr = np.array([0.01, 0.05, 0.1, 0.2, 0.3])
     reg_lambda_arr = np.array([0.0, 0.1, 1.0, 10.0])
 
-    fig, axs = plt.subplots(1, 2, figsize=(10, 6))
+    fig, axs = plt.subplots(2, 2, figsize=(10, 10))
 
-    # Accuracy vs n_estimators
+    # Accuracy vs number of trees
     accuracy_n_estimators = np.zeros_like(n_estimators_arr, dtype=float)
     for i, n_est in enumerate(n_estimators_arr):
         model = xgb.XGBClassifier(objective='multi:softmax', num_class=3, 
@@ -101,10 +105,7 @@ if __name__ == '__main__':
             model=model
         )
 
-    axs[0].plot(n_estimators_arr, accuracy_n_estimators, marker='o')
-    axs[0].set_xlabel('n_estimators')
-    axs[0].set_ylabel('Test Accuracy')
-    axs[0].set_title('Accuracy vs n_estimators')
+    acc_hyperparameter_plot(axs[0, 0], 'Number of trees', n_estimators_arr, accuracy_n_estimators)
 
     # Accuracy vs max_depth
     accuracy_max_depth = np.zeros_like(max_depth_arr, dtype=float)
@@ -122,11 +123,42 @@ if __name__ == '__main__':
             model=model
         )
 
-    axs[1].plot(max_depth_arr, accuracy_max_depth, marker='o')
-    axs[1].set_xlabel('max_depth')
-    axs[1].set_ylabel('Test Accuracy')
-    axs[1].set_title('Accuracy vs max_depth')
+    acc_hyperparameter_plot(axs[0, 1], 'Max Depth', max_depth_arr, accuracy_max_depth)
 
+    # Accuracy vs learning rate
+    accuracy_learning_rate = np.zeros_like(learning_rate_arr, dtype=float)
+    for i, lr in enumerate(learning_rate_arr):
+        model = xgb.XGBClassifier(objective='multi:softmax', num_class=3, 
+                                  n_estimators=n_est, 
+                                  max_depth=max_d, 
+                                  learning_rate=lr, 
+                                  reg_lambda=reg_lambda, 
+                                  reg_alpha=reg_alpha,
+                                  n_jobs=n_jobs)
+
+        accuracy_learning_rate[i] = score(
+            X_train[variables], Y_train,
+            model=model
+        )
+
+
+    # Accuracy vs lambda
+    accuracy_reg_lambda = np.zeros_like(reg_lambda_arr, dtype=float)
+    for i, reg_l in enumerate(reg_lambda_arr):
+        model = xgb.XGBClassifier(objective='multi:softmax', num_class=3, 
+                                  n_estimators=n_est, 
+                                  max_depth=max_d, 
+                                  learning_rate=lr, 
+                                  reg_lambda=reg_l, 
+                                  reg_alpha=reg_alpha,
+                                  n_jobs=n_jobs)
+
+        accuracy_reg_lambda[i] = score(
+            X_train[variables], Y_train,
+            model=model
+        )
+
+    acc_hyperparameter_plot(axs[1, 0], 'Regularization $\\lambda$', reg_lambda_arr, accuracy_reg_lambda)
 
     fig.tight_layout()
     fig.savefig('xgb_hyperparameter_tuning.png', dpi=300)
