@@ -62,16 +62,19 @@ def train_test_split(df, var_list, ratios:list, n_peri:int, n_core:int, N:int):
     # Use frac_peri and frac_core to balance class representations
     # frac_outside = 1.0 - (frac_peri + frac_core) # n_outside / N
     
+    #n_out = N - n_peri - n_core
+
     # Below we calculate the fractions used to get equal number of samples from each class (approximately)
     if n_peri < n_core:
         f_peri = 1.0
         f_core = n_peri/n_core
-        f_out = n_peri/(N - n_peri - n_core)
+        #f_out = n_peri/n_out
+        n_sample_out = n_peri
     else:
         f_core = 1.0
         f_peri = n_core/n_peri
-        f_out = n_core/(N - n_peri - n_core)
-
+        #f_out = n_core/n_out
+        n_sample_out = n_core
     # For some reason, not specifying random_state, will result in a different number of 
     # rows for features and labels. 
     df_peri = df[df['inside_eddy'] == 1].sample(frac=f_peri, random_state=42)
@@ -81,7 +84,7 @@ def train_test_split(df, var_list, ratios:list, n_peri:int, n_core:int, N:int):
     ## Sample outside eddy points. 
     # Option 1&2: Sample outside eddy points either as points closest to eddy center or within a box around eddy center
     lon_center, lat_center = get_position_eddy_center(df_core) # Note: not lazy!
-    df_out = sample_outside_eddy(df, lon_center=lon_center, lat_center=lat_center, n_samples=int(N * f_out))
+    df_out = sample_outside_eddy(df, lon_center=lon_center, lat_center=lat_center, n_samples=n_sample_out, dist=1.0)
     
     # Option 3: Sample outside eddy points within a given extent (lon_min, lon_max, lat_min, lat_max)
     #df_out = sample_outside_eddy(df, extent=(-180, 180, -90, 90), f_out=f_out)
