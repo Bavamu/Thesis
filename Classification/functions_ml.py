@@ -3,6 +3,14 @@ import xarray as xr
 import os
 import numpy as np
 
+from sklearn.model_selection import cross_val_score, StratifiedKFold, GridSearchCV, ParameterGrid
+
+n_jobs = int(os.environ.get("SLURM_CPUS_PER_TASK", 1))
+#print(f"Using n_jobs = {n_jobs} for parallel processing.")
+
+#------------------------------------------------------------------------------------------------------
+## Functions for data preprocessing and train-test split
+
 # # Functions to sample the nmin outside eddy points closest to the eddy center.
 # # Note: this will not take into account the movement of the eddy center with time;
 # # it will the observations closest to the time-average location of the eddy center.
@@ -116,4 +124,68 @@ def train_test_split(df, var_list, ratios:list, n_peri:int, n_core:int, N:int):
     Y_train = df_train['inside_eddy'].astype("int64")#.to_dask_array(lengths=True)
     Y_test = df_test['inside_eddy'].astype("int64")#.to_dask_array(lengths=True)
 
-    return X_train.compute(), X_test.compute(), Y_train.compute(), Y_test.compute()
+    return X_train, X_test, Y_train, Y_test
+
+#------------------------------------------------------------------------------------------------------
+## Functions for model training, hyperparameter tuning and validation
+
+    # Note on parallelism:
+    # n_jobs in GridSearchCV: Number of parameter settings (i.e., grid search splits) to run in parallel.
+    # n_jobs in RandomForestClassifier: Number of trees in the forest to train in parallel for each fit.
+    # It’s usually best to set n_jobs for only one of them (typically GridSearchCV) and leave the other at its default (1 or None).
+
+# Function to get accuracy of the model for a given set of hyperparameters.
+def get_accuracy(model_constructor, X_train, Y_train, X_test, Y_test, hyperparameters:dict):
+    hyperparameters['n_jobs'] = n_jobs
+
+    model = model_constructor(**hyperparameters)
+    model.fit(X_train, Y_train)
+    y_pred = model.predict(X_test)
+    accuracy = np.mean(y_pred == Y_test)
+    return model, accuracy
+
+# Function to perform grid search for hyperparameter tuning, by just training on train data and 
+# getting accuracy based on test data. Intended for large datasets in which train data is 
+# representative enough of overall data distribution and cross-validation is computationally too expensive.
+def grid_search(model_constructor, X_train, Y_train, X_test, Y_test, param_grid:dict):
+    best_score = -np.inf
+    best_params = None
+    best_model = None
+
+    for params in ParameterGrid(param_grid):
+        model, accuracy = get_accuracy(
+            model_constructor,
+            X_train, Y_train,
+            X_test, Y_test,
+            hyperparameters=params
+        )
+        if accuracy > best_score:
+            best_score = accuracy
+            best_params = params
+            best_model = model
+    return best_model,best_params, best_score
+
+
+# Function to get the accuracy the model for a range of hyperparameter values, while keeping other hyperparameters constant.
+def get_accuracy_hyperparameter(model_constructor, X_train, Y_train, X_test, Y_test, hp_range:dict, hp_default:dict):
+    hp_values = list(hp_range.values())[0]
+    hp_name = list(hp_range.keys())[0]
+
+    accuracy_values = np.zeros_like(hp_values, dtype=float)
+
+    for i, hp_value in enumerate(hp_values):
+        params = hp_default.copy()
+        params[hp_name] = hp_value
+        _, accuracy_values[i] = get_accuracy(
+            model_constructor,
+            X_train, Y_train,
+            X_test, Y_test,
+            hyperparameters=params
+        )
+
+    return accuracy_values
+
+def acc_hyperparameter_plot(ax, hp_name, hp_values, acc_values):
+    ax.plot(hp_values, acc_values, marker='o')
+    ax.set_xlabel(hp_name)
+    ax.set_ylabel('Test Accuracy')
