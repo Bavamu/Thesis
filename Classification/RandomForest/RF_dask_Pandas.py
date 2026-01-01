@@ -113,13 +113,13 @@ if __name__ == '__main__':
     N_core = 3794968
     df = xr.open_mfdataset(os.path.join(load_folder, 'particles_2019-01-01.zarr')).to_dask_dataframe().dropna(how='any')
 
-    # # Test data
+    # Test data
     # N_total = 4320
     # N_peri = 1237
     # N_core = 1464
     # df = xr.open_mfdataset(os.path.join(load_folder, 'ds_test_ML.zarr')).to_dask_dataframe().dropna(how='any')
 
-    # # Drop unwanted columns from df
+    # Drop unwanted columns from df
     columns_to_drop = ['trajectory', 'obs']  # adjust as needed
     df = df.drop(columns=[col for col in columns_to_drop if col in df.columns]) 
     X_train, X_test, Y_train, Y_test = train_test_split(df, variables, (0.75, 0.25), n_peri=N_peri, n_core=N_core, N=N_total) 
@@ -128,7 +128,7 @@ if __name__ == '__main__':
     #------------------------------------------------------------------------------------------------------
     ## Plot accuracy vs a hyperparameter while keeping other hyperparameters constant
 
-    # # Default hyperparameters
+    # Default hyperparameters
     default_hyperparameters = {
         'n_estimators': 100,
         'max_depth': 10
