@@ -11,29 +11,33 @@ n_jobs = int(os.environ.get("SLURM_CPUS_PER_TASK", 1))
 #------------------------------------------------------------------------------------------------------
 ## Functions for data preprocessing and train-test split
 
-# # Functions to sample the nmin outside eddy points closest to the eddy center.
-# # Note: this will not take into account the movement of the eddy center with time;
-# # it will the observations closest to the time-average location of the eddy center.
-# def sample_outside_eddy(df, lon_center, lat_center, n_samples):
-#     df_out = df[df.inside_eddy == 0]
+# Functions to sample the nmin outside eddy points closest to the eddy center.
+# Note: this will not take into account the movement of the eddy center with time;
+# it will the observations closest to the time-average location of the eddy center.
+def sample_outside_eddy(df, lon_center, lat_center, n_samples):
+    df_out = df[df.inside_eddy == 0]
     
-#     # Calculate squared distances from the eddy center 
-#     df_out['squared_distance'] = (df_out['lon'] - lon_center) ** 2 + (df_out['lat'] - lat_center) ** 2
+    # Calculate squared distances from the eddy center 
+    df_out['squared_distance'] = (df_out['lon'] - lon_center) ** 2 + (df_out['lat'] - lat_center) ** 2
     
-#     # Sort by squared distance in ascending order
-#     #df_out = df_out.sort_values(by='squared_distance', ascending=True)
-#     df_out = df_out.set_index('squared_distance',sorted=True)#.map_partitions(lambda partition: partition.sort_index())
+    # Sort by squared distance in ascending order
+    #df_out = df_out.sort_values(by='squared_distance', ascending=True)
+    # df_out = df_out.set_index('squared_distance',sorted=True)#.map_partitions(lambda partition: partition.sort_index())
 
-#     # Select the top n_samples closest points
-#     #df_out_sampled = df_out.loc[df_out.index[:n_samples]]
-#     #df_out = df_out.loc[df_out.index[:n_samples]]
-#     df_out = df_out.loc[0:n_samples]
+    # Select the top n_samples closest points
+    #df_out_sampled = df_out.loc[df_out.index[:n_samples]]
+    #df_out = df_out.loc[df_out.index[:n_samples]]
+    #df_out = df_out.loc[0:n_samples]
+
+    #print(df_out.head(10))
+    df_out = df_out.nsmallest(n_samples, 'squared_distance')
+    #print(df_out.head(10))
     
-#     # Drop the auxiliary column
-#     #df_out_sampled.drop(columns=['squared_distance'], inplace=True)
-#     df_out = df_out.drop(columns=['squared_distance'])
+    # Drop the auxiliary column
+    #df_out_sampled.drop(columns=['squared_distance'], inplace=True)
+    #df_out = df_out.drop(columns=['squared_distance'])
     
-#     return df_out.reset_index()
+    return df_out.reset_index()
 
 # # Sample outside eddy points within a square lon center +/- dist, lat center +/- dist
 # # Problem: can only random sample with fraction and don't know how many points
@@ -75,19 +79,19 @@ def train_test_split(df, var_list, ratios:list, n_peri:int, n_core:int, N:int):
     # Use frac_peri and frac_core to balance class representations
     # frac_outside = 1.0 - (frac_peri + frac_core) # n_outside / N
     
-    n_out = N - n_peri - n_core
+    #n_out = N - n_peri - n_core
 
     # Below we calculate the fractions used to get equal number of samples from each class (approximately)
     if n_peri < n_core:
         f_peri = 1.0
         f_core = n_peri/n_core
-        f_out = n_peri/n_out
-        #n_sample_out = n_peri
+        #f_out = n_peri/n_out
+        n_sample_out = n_peri
     else:
         f_core = 1.0
         f_peri = n_core/n_peri
-        f_out = n_core/n_out
-        #n_sample_out = n_core
+        #f_out = n_core/n_out
+        n_sample_out = n_core
     # For some reason, not specifying random_state, will result in a different number of 
     # rows for features and labels. 
     df_peri = df[df['inside_eddy'] == 1].sample(frac=f_peri, random_state=42)
@@ -96,14 +100,14 @@ def train_test_split(df, var_list, ratios:list, n_peri:int, n_core:int, N:int):
 
     ## Sample outside eddy points. 
     # Option 1&2: Sample outside eddy points either as points closest to eddy center or within a box around eddy center
-    # lon_center, lat_center = get_position_eddy_center(df_core) # Note: not lazy!
-    # df_out = sample_outside_eddy(df, lon_center=lon_center, lat_center=lat_center, n_samples=n_sample_out)
+    lon_center, lat_center = get_position_eddy_center(df_core) # Note: not lazy!
+    df_out = sample_outside_eddy(df, lon_center=lon_center, lat_center=lat_center, n_samples=n_sample_out)
     
     # Option 3: Sample outside eddy points within a given extent (lon_min, lon_max, lat_min, lat_max)
     #df_out = sample_outside_eddy(df, extent=(-180, 180, -90, 90), f_out=f_out)
 
     # Option 4: just randomly sample from all outside eddy points
-    df_out = df[df['inside_eddy'] == 0].sample(frac=f_out, random_state=42)
+    #df_out = df[df['inside_eddy'] == 0].sample(frac=f_out, random_state=42)
 
     df_peri_train, df_peri_test = df_peri.random_split(ratios, random_state=42)
     df_core_train, df_core_test = df_core.random_split(ratios, random_state=42)

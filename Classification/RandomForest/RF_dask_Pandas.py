@@ -52,17 +52,17 @@ if __name__ == '__main__':
     variables = ['dudx_linear', 'dvdx_linear', 'dudy_linear','dvdy_linear']
 
     # Temporary solution: nrows and percentages of observations in eddy periphery and core should be saved in a file!
-    # # Real data
-    # N_total = 339145920
-    # N_peri = 1575188
-    # N_core = 3794968
-    # df = xr.open_mfdataset(os.path.join(load_folder, 'particles_2019-01-01.zarr')).to_dask_dataframe().dropna(how='any')
+    # Real data
+    N_total = 339145920
+    N_peri = 1575188
+    N_core = 3794968
+    df = xr.open_mfdataset(os.path.join(load_folder, 'particles_2019-01-01.zarr')).to_dask_dataframe().dropna(how='any')
 
     # Test data
-    N_total = 4320
-    N_peri = 1237
-    N_core = 1464
-    df = xr.open_mfdataset(os.path.join(load_folder, 'ds_test_ML.zarr')).to_dask_dataframe().dropna(how='any')
+    # N_total = 4320
+    # N_peri = 1237
+    # N_core = 1464
+    # df = xr.open_mfdataset(os.path.join(load_folder, 'ds_test_ML.zarr')).to_dask_dataframe().dropna(how='any')
 
     # Drop unwanted columns from df
     columns_to_drop = ['trajectory', 'obs']  # adjust as needed
