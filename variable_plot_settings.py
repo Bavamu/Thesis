@@ -18,6 +18,9 @@ class VariablePlotSettings:
             label = f"{self.Desc} ${self.symbol} \\mathrm{{[{self.unit}]}}$"
         return label
     
+    def get_symbol(self):
+        return f'${self.symbol}$'
+    
     def capitalize_first(self, s):
         if not s:
             return s
@@ -28,7 +31,7 @@ plot_settings_variables = {
     'T': VariablePlotSettings(
         variable_name_dataset='votemper',
         description='conservative temperature',
-        symbol='\Theta',
+        symbol='\\Theta',
         unit='K',
         colormap=ocm.thermal),
     'S': VariablePlotSettings(
@@ -43,25 +46,25 @@ plot_settings_variables = {
         symbol='', # CHECK!
         unit='',
         colormap=ocm.algae),
-    "dudx": VariablePlotSettings(
+    "dudx_linear": VariablePlotSettings(
         variable_name_dataset='dudx',
         description='',
         symbol='\\frac{\\partial u}{\\partial x}',
         unit='s^{-1}',
         colormap=ocm.delta),
-    "dvdx": VariablePlotSettings(
+    "dvdx_linear": VariablePlotSettings(
         variable_name_dataset='dvdx',
         description='',
         symbol='\\frac{\\partial v}{\\partial x}',
         unit='s^{-1}',
         colormap=ocm.delta),
-    "dudy": VariablePlotSettings(
+    "dudy_linear": VariablePlotSettings(
         variable_name_dataset='dudy',
         description='',
         symbol='\\frac{\\partial u}{\\partial y}',
         unit='s^{-1}',
         colormap=ocm.delta),
-    "dvdy": VariablePlotSettings(
+    "dvdy_linear": VariablePlotSettings(
         variable_name_dataset='dvdy',
         description='',
         symbol='\\frac{\\partial v}{\\partial y}',
@@ -89,21 +92,21 @@ plot_settings_variables = {
         variable_name_dataset='phy',
         description='phytoplankton concentration',
         symbol='',
-        unit='mmol \ m^{-3}',
+        unit='mmol \\ m^{-3}',
         colormap=ocm.algae
     ),
     "chl": VariablePlotSettings(
         variable_name_dataset='chl',
         description='chlorophyll concentration',
         symbol='',
-        unit='mg \ m^{-3}',
+        unit='mg \\ m^{-3}',
         colormap=ocm.algae
     ),
     "no3": VariablePlotSettings(
         variable_name_dataset='no3',
         description='Nitrate concentration',
         symbol='Z_{NO_3}',
-        unit='mmol \ m^{-3}', # CHECK!
+        unit='mmol \\ m^{-3}', # CHECK!
         colormap=ocm.matter
     )
     }
