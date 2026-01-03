@@ -2,6 +2,8 @@ import dask.dataframe as dd
 import xarray as xr
 import os
 import numpy as np
+import joblib
+import time
 
 from sklearn.model_selection import cross_val_score, StratifiedKFold, GridSearchCV, ParameterGrid
 
@@ -138,6 +140,32 @@ def train_test_split(df, var_list, ratios:list, n_peri:int, n_core:int, N:int):
     # n_jobs in RandomForestClassifier: Number of trees in the forest to train in parallel for each fit.
     # It’s usually best to set n_jobs for only one of them (typically GridSearchCV) and leave the other at its default (1 or None).
 
+class saver:
+    def __init__(self, base_folder, model_type):
+        self.time_str = time.strftime('%Y-%m-%d_%H:%M:%S')
+        self.folder_path = f"{base_folder}/{model_type}/{self.time_str}/"
+
+    def save_model(self, model):
+        os.makedirs(self.folder_path, exist_ok=True)
+        joblib.dump(model, f"{self.folder_path}model.joblib")
+
+    def save_model_info(self, variables:list, hyperparameters:dict, train_test_ratio:tuple, accuracy:float=None):
+        os.makedirs(self.folder_path, exist_ok=True)
+        with open(f"{self.folder_path}model_info.txt", "w") as f:
+            f.write("Variables used:\n")
+            for var in variables:
+                f.write(f"- {var}\n")
+            f.write("\nHyperparameters:\n")
+            for param, value in hyperparameters.items():
+                f.write(f"- {param}: {value}\n")
+            f.write(f"\nTrain-test split ratio: {train_test_ratio}\n")
+            if accuracy is not None:
+                f.write(f"\n Accuracy on test data: {accuracy}\n")
+
+    def save_fig(self, fig, filename, dpi=300):
+        os.makedirs(self.folder_path, exist_ok=True)
+        fig.savefig(f"{self.folder_path}{filename}", dpi=300)
+
 # Function to get accuracy of the model for a given set of hyperparameters.
 def get_accuracy(model_constructor, X_train, Y_train, X_test, Y_test, hyperparameters:dict):
     hyperparameters['n_jobs'] = n_jobs
@@ -189,7 +217,9 @@ def get_accuracy_hyperparameter(model_constructor, X_train, Y_train, X_test, Y_t
 
     return accuracy_values
 
-def acc_hyperparameter_plot(ax, hp_name, hp_values, acc_values):
+def acc_hyperparameter_plot(ax, hp_name, hp_values, acc_values, hp_default:dict=None):
     ax.plot(hp_values, acc_values, marker='o')
     ax.set_xlabel(hp_name)
     ax.set_ylabel('Test Accuracy')
+
+    #if hp_default:
