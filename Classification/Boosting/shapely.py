@@ -19,14 +19,21 @@ load_folder = '/nethome/6281281/Thesis/Data'
 #variables = ['dudx_linear', 'dvdx_linear', 'dudy_linear','dvdy_linear', 'T', 'S', 'zoo2', 'zoo', 'alk', 'bfe', 'caco3', 'chl', 'dchl', 'dfe', 'dic', 'doc', 'dsi', 'fe', 'goc', 'gsi', 'nchl', 'nfe', 'nh4', 'no3', 'nppv', 'o2', 'par', 'ph', 'phy2', 'phyc', 'phy', 'po4', 'poc', 'sfe']
 variables = ['dudx_linear', 'dvdx_linear', 'dudy_linear','dvdy_linear']
 
-model_path = "/nethome/6281281/Thesis/Results/Classification/XGBoost/2026-01-02_14:50:57/"
+model_path = "/nethome/6281281/Thesis/Results/Classification/XGBoost/2026-01-02_16:32:58/"
 model = joblib.load(os.path.join(model_path, "model.joblib"))
 
-N_total = 4320
-N_peri = 1237
-N_core = 1464
+# Real data
+N_total = 339145920
+N_peri = 1575188
+N_core = 3794968
+df = xr.open_mfdataset(os.path.join(load_folder, 'particles_2019-01-01.zarr')).to_dask_dataframe().dropna(how='any')
 
-df = xr.open_mfdataset(os.path.join(load_folder, 'ds_test_ML.zarr')).to_dask_dataframe().dropna(how='any')
+
+# Test data
+# N_total = 4320
+# N_peri = 1237
+# N_core = 1464
+# df = xr.open_mfdataset(os.path.join(load_folder, 'ds_test_ML.zarr')).to_dask_dataframe().dropna(how='any')
 
 # Drop unwanted columns from df
 columns_to_drop = ['trajectory', 'obs']  # adjust as needed
@@ -37,9 +44,12 @@ del df
 
 #X_br = shap.utils.sample(X_test[variables], 100) # Background distribution
 
-#explainer = shap.Explainer(model.predict, X_br)
 explainer = shap.TreeExplainer(model)
 shap_values = explainer(X_test[variables]) # Shape: (n_samples, n_variables, n_classes (3))
+
+# Get shap values directly from xgboost model
+# n_jobs = int(os.environ.get("SLURM_CPUS_PER_TASK", 1))
+# shap_values = model.predict(X_test[variables], pred_contribs=True, n_jobs=n_jobs)
 
 var_symbols = [plot_settings_variables[var].get_symbol() for var in variables]
 shap_values.feature_names = var_symbols
@@ -49,7 +59,7 @@ for cl in range(3):
     fig, ax = plt.subplots(figsize=(8, 6))
     shap.plots.beeswarm(shap_values[:, :, cl], ax=ax, plot_size=None)
     fig.tight_layout()
-    fig.savefig(f"{model_path}shapely_inside_eddy={cl}.png", dpi=300)
+    fig.savefig(f"{model_path}shapely_inside_eddy={cl}.jpg", dpi=300)
 # fig, ax = plt.subplots(figsize=(8, 6))
 # shap.plots.beeswarm(shap_values[:, :, 1], ax=ax, plot_size=None)  # For class 1
 # fig.tight_layout()
