@@ -1,0 +1,12 @@
+Class representations:
+
+1. Water particles ENTIRE dataset: 
+Percentage of particles inside eddy periphery: 0.84039%
+Percentage of particles inside eddy core: 1.37802%
+Total percentage of particles inside eddy: 2.21842%
+Percentage of particles not inside eddy: 97.78158%
+
+2. Dataset 2019-01-01
+
+
+3. Dataset test ML

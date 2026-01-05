@@ -9,39 +9,10 @@ import matplotlib.pyplot as plt
 import xarray as xr
 import os
 import numpy as np
-import joblib
-import time
 
 import sys
 sys.path.insert(1, '/nethome/6281281/Thesis/Classification')
-from functions_ml import train_test_split, get_accuracy, get_accuracy_hyperparameter, grid_search, acc_hyperparameter_plot
-
-class saver:
-    def __init__(self, base_folder, model_type):
-        self.time_str = time.strftime('%Y-%m-%d_%H:%M:%S')
-        self.folder_path = f"{base_folder}/{model_type}/{self.time_str}/"
-
-    def save_model(self, model):
-        os.makedirs(self.folder_path, exist_ok=True)
-        joblib.dump(model, f"{self.folder_path}model.joblib")
-
-    def save_model_info(self, variables:list, hyperparameters:dict, train_test_ratio:tuple, accuracy:float=None):
-        os.makedirs(self.folder_path, exist_ok=True)
-        with open(f"{self.folder_path}model_info.txt", "w") as f:
-            f.write("Variables used:\n")
-            for var in variables:
-                f.write(f"- {var}\n")
-            f.write("\nHyperparameters:\n")
-            for param, value in hyperparameters.items():
-                f.write(f"- {param}: {value}\n")
-            f.write(f"\nTrain-test split ratio: {train_test_ratio}\n")
-            if accuracy is not None:
-                f.write(f"\n Accuracy on test data: {accuracy}\n")
-
-    def save_fig(self, fig, filename, dpi=300):
-        os.makedirs(self.folder_path, exist_ok=True)
-        fig.savefig(f"{self.folder_path}{filename}", dpi=300)
-
+from functions_ml import train_test_split, get_accuracy, get_accuracy_hyperparameter, grid_search, acc_hyperparameter_plot, saver
 
 #------------------- Main script -----------------------
 if __name__ == '__main__':
@@ -49,7 +20,8 @@ if __name__ == '__main__':
     load_folder = '/nethome/6281281/Thesis/Data'
 
     #variables = ['dudx_linear', 'dvdx_linear', 'dudy_linear','dvdy_linear', 'T', 'S', 'zoo2', 'zoo', 'alk', 'bfe', 'caco3', 'chl', 'dchl', 'dfe', 'dic', 'doc', 'dsi', 'fe', 'goc', 'gsi', 'nchl', 'nfe', 'nh4', 'no3', 'nppv', 'o2', 'par', 'ph', 'phy2', 'phyc', 'phy', 'po4', 'poc', 'sfe']
-    variables = ['dudx_linear', 'dvdx_linear', 'dudy_linear','dvdy_linear']
+    #variables = ['dudx_linear', 'dvdx_linear', 'dudy_linear','dvdy_linear']
+    variables = ['ow_computed', 'vorticity'] # DELETE: TESTING
 
     # Temporary solution: nrows and percentages of observations in eddy periphery and core should be saved in a file!
     # Real data
