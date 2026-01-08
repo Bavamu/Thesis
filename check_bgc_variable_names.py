@@ -10,8 +10,8 @@ from functions import load_field_data
 
 bgc_folder = '/storage/shared/oceanparcels/input_data/MOi/biomer4v2r1/'
 
-#bgc_on_lorenz = ['zoo2', 'zoo', 'alk', 'bfe', 'caco3', 'chl', 'dchl', 'dfe', 'dic', 'doc', 'dsi', 'fe', 'goc', 'gsi', 'nchl', 'nfe', 'nh4', 'no3', 'nppv', 'o2', 'par', 'ph', 'phy2', 'phyc', 'phy', 'po4', 'poc', 'sfe']
-bgc_on_lorenz = ['alk']
+bgc_on_lorenz = ['zoo2', 'zoo', 'alk', 'bfe', 'caco3', 'chl', 'dchl', 'dfe', 'dic', 'doc', 'dsi', 'fe', 'goc', 'gsi', 'nchl', 'nfe', 'nh4', 'no3', 'nppv', 'o2', 'par', 'ph', 'phy2', 'phyc', 'phy', 'po4', 'poc', 'sfe']
+#bgc_on_lorenz = ['alk']
 
 def get_var_name(folder, time, var_name):
     found_name = None 
@@ -64,12 +64,12 @@ def get_periods_all_vars(var_list, start_date, stop_date, output_file):
             output_txt.write("\n")
 
 # All BGC variables on Lorenz
-# start = np.datetime64('2018-01-01T00:00:00.000000000')
-# end = np.datetime64('2021-04-06T00:00:00.000000000')
+start = np.datetime64('2008-01-05T00:00:00.000000000')
+end = np.datetime64('2024-04-06T00:00:00.000000000')
 
 # BGC corresponding to Michael's Parcel simulations
-start = np.datetime64('2018-12-29T00:00:00.000000000')
-end = np.datetime64('2021-10-31T00:00:00.000000000')
+# start = np.datetime64('2018-12-29T00:00:00.000000000')
+# end = np.datetime64('2021-10-31T00:00:00.000000000')
 
 output_file = 'bgc_variable_name_periods.txt'
 

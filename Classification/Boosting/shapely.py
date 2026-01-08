@@ -19,7 +19,7 @@ load_folder = '/nethome/6281281/Thesis/Data'
 #variables = ['dudx_linear', 'dvdx_linear', 'dudy_linear','dvdy_linear', 'T', 'S', 'zoo2', 'zoo', 'alk', 'bfe', 'caco3', 'chl', 'dchl', 'dfe', 'dic', 'doc', 'dsi', 'fe', 'goc', 'gsi', 'nchl', 'nfe', 'nh4', 'no3', 'nppv', 'o2', 'par', 'ph', 'phy2', 'phyc', 'phy', 'po4', 'poc', 'sfe']
 variables = ['dudx_linear', 'dvdx_linear', 'dudy_linear','dvdy_linear']
 
-model_path = "/nethome/6281281/Thesis/Results/Classification/XGBoost/2026-01-02_16:32:58/"
+model_path = "/nethome/6281281/Thesis/Results/Classification/XGBoost/2026-01-01_16:32:58/"
 model = joblib.load(os.path.join(model_path, "model.joblib"))
 
 # Real data

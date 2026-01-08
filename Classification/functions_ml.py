@@ -4,6 +4,7 @@ import os
 import numpy as np
 import joblib
 import time
+import optuna
 
 from sklearn.model_selection import cross_val_score, StratifiedKFold, GridSearchCV, ParameterGrid
 
@@ -149,32 +150,47 @@ class saver:
         os.makedirs(self.folder_path, exist_ok=True)
         joblib.dump(model, f"{self.folder_path}model.joblib")
 
-    def save_model_info(self, variables:list, hyperparameters:dict, train_test_ratio:tuple, accuracy:float=None):
-        os.makedirs(self.folder_path, exist_ok=True)
-        with open(f"{self.folder_path}model_info.txt", "w") as f:
-            f.write("Variables used:\n")
-            for var in variables:
-                f.write(f"- {var}\n")
-            f.write("\nHyperparameters:\n")
-            for param, value in hyperparameters.items():
-                f.write(f"- {param}: {value}\n")
-            f.write(f"\nTrain-test split ratio: {train_test_ratio}\n")
-            if accuracy is not None:
+    def save_hp_tuning_info_to_txt(self, study, train_test_ratio, accuracy:float=None,  cv_folds:int=None):
+        with open(f"{self.folder_path}hp_tuning_info.txt", "w") as f:
+            f.write("Hyperparameter Tuning Information\n")
+            f.write(f'\t N trials: {len(study.trials)}\n')
+            f.write('\t Best trial:\n')
+            trial = study.best_trial
+            f.write(f'\t log-loss: {trial.value}\n') # Check: what does value represent?
+            f.write('\t Params:\n')
+            for key, value in trial.params.items():
+                f.write(f'\t \t {key}: {value}\n')
+
+            if train_test_ratio:
+                f.write(f"\n Train-test split ratio: {train_test_ratio}\n")
+            if accuracy:
                 f.write(f"\n Accuracy on test data: {accuracy}\n")
+
+            if cv_folds:
+                f.write(f"\n Cross-validation folds: {cv_folds}\n")
+    
+    def save_hp_study(self, study):
+        os.makedirs(self.folder_path, exist_ok=True)
+        joblib.dump(study, f"{self.folder_path}hp_study.joblib")
 
     def save_fig(self, fig, filename, dpi=300):
         os.makedirs(self.folder_path, exist_ok=True)
         fig.savefig(f"{self.folder_path}{filename}", dpi=300)
 
-# Function to get accuracy of the model for a given set of hyperparameters.
-def get_accuracy(model_constructor, X_train, Y_train, X_test, Y_test, hyperparameters:dict):
-    hyperparameters['n_jobs'] = n_jobs
+    @property
+    def folder_path(self):
+        return self._folder_path
 
-    model = model_constructor(**hyperparameters)
-    model.fit(X_train, Y_train)
-    y_pred = model.predict(X_test)
+    @folder_path.setter
+    def folder_path(self, value):
+        self._folder_path = value
+    
+
+# Function to get accuracy of a model 
+def get_accuracy(trained_model, X_test, Y_test):
+    y_pred = trained_model.predict(X_test)
     accuracy = np.mean(y_pred == Y_test)
-    return model, accuracy
+    return accuracy
 
 # Function to perform grid search for hyperparameter tuning, by just training on train data and 
 # getting accuracy based on test data. Intended for large datasets in which train data is 
