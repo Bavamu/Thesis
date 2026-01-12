@@ -11,7 +11,7 @@ from optuna.visualization.matplotlib import plot_slice
 
 import sys
 sys.path.insert(1, '/nethome/6281281/Thesis/Classification')
-from functions_ml import train_test_split, get_accuracy, get_accuracy_hyperparameter, grid_search, acc_hyperparameter_plot, saver
+from functions_ml import train_test_split, get_accuracy, saver
 
 from xgboost import XGBClassifier
 from sklearn.model_selection import cross_val_score
@@ -39,7 +39,7 @@ def optimize_hyperparameters(X_train, y_train, X_test, y_test, n_trials=50, cv_f
             'eta': trial.suggest_float('eta', 0.01, 0.1),
             'reg_lambda': trial.suggest_float("reg_lambda", 1, 20),
             "tree_method": "hist",  # use "gpu_hist" if available
-            "n_jobs": int(os.environ.get("SLURM_CPUS_PER_TASK", 1)),
+            "n_jobs": 1,
             "random_state": 42,
         }
 
@@ -61,7 +61,7 @@ def optimize_hyperparameters(X_train, y_train, X_test, y_test, n_trials=50, cv_f
     study = optuna.create_study(
         study_name='XGBoost_optimization', 
         direction='minimize')
-    study.optimize(objective, n_trials=n_trials, timeout=3600)
+    study.optimize(objective, n_trials=n_trials, n_jobs=int(os.environ.get("SLURM_CPUS_PER_TASK", 1)), timeout=3600)
 
     return study 
 
@@ -69,23 +69,26 @@ def optimize_hyperparameters(X_train, y_train, X_test, y_test, n_trials=50, cv_f
 
 if __name__ == '__main__':
     ## Data preprocessing
-    load_folder = '/nethome/6281281/Thesis/Data'
-
-    #variables = ['dudx_linear', 'dvdx_linear', 'dudy_linear','dvdy_linear', 'T', 'S', 'zoo2', 'zoo', 'alk', 'bfe', 'caco3', 'chl', 'dchl', 'dfe', 'dic', 'doc', 'dsi', 'fe', 'goc', 'gsi', 'nchl', 'nfe', 'nh4', 'no3', 'nppv', 'o2', 'par', 'ph', 'phy2', 'phyc', 'phy', 'po4', 'poc', 'sfe']
-    variables = ['dudx_linear', 'dvdx_linear', 'dudy_linear','dvdy_linear']
 
     # Temporary solution: nrows and percentages of observations in eddy periphery and core should be saved in a file!
-    # Real data
+    # # Real data
+    load_folder = '/storage/shared/oceanparcels/output_data/data_Arjen/'
+
+    # #variables = ['dudx_linear', 'dvdx_linear', 'dudy_linear','dvdy_linear']
+    variables = variables = ['zoo_meso', 'zoo_micro', 'alka', 'dia_Fe', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe2','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
     N_total = 339145920
-    N_peri = 1575188
-    N_core = 3794968
-    df = xr.open_mfdataset(os.path.join(load_folder, 'particles_2019-01-01.zarr')).to_dask_dataframe().dropna(how='any')
+    N_peri = 4413926
+    N_core = 6460810
+    df = xr.open_mfdataset(os.path.join(load_folder, 'particles_2020-01-01.zarr')).to_dask_dataframe().dropna(how='any')
 
     # Test data
+    # load_folder = '/nethome/6281281/Thesis/Data'
+    # #variables = ['dudx_linear', 'dvdx_linear', 'dudy_linear','dvdy_linear']
+    # variables = ['zoo_meso', 'zoo_micro', 'alka', 'dia_Fe', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe2','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
     # N_total = 4320
-    # N_peri = 1237
-    # N_core = 1464
-    # df = xr.open_mfdataset(os.path.join(load_folder, 'ds_test_ML.zarr')).to_dask_dataframe().dropna(how='any')
+    # N_peri = 1213
+    # N_core = 1197
+    # df = xr.open_mfdataset(os.path.join(load_folder, 'ds_test_ML_2020.zarr')).to_dask_dataframe().dropna(how='any')
 
     # Drop unwanted columns from df
     columns_to_drop = ['trajectory', 'obs']  # adjust as needed
@@ -99,7 +102,7 @@ if __name__ == '__main__':
     results_classification_folder = '/nethome/6281281/Thesis/Results/Classification/'
     Saver = saver(results_classification_folder, model_type='XGBoost')
 
-    study = optimize_hyperparameters(X_train[variables], Y_train, X_test[variables], Y_test, n_trials=2)
+    study = optimize_hyperparameters(X_train[variables], Y_train, X_test[variables], Y_test, n_trials=500, cv_folds=5)
 
     # Optuna params
     # Note that this only includes hyperparameters over which Optuna iterated 

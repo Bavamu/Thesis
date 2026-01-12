@@ -175,7 +175,7 @@ if __name__ == '__main__':
                 "max_depth": trial.suggest_int("max_depth", 3, 10),
                 "min_child_weight": trial.suggest_float("min_child_weight", 1e-2, 30.0, log=True),
                 "subsample": trial.suggest_float("subsample", 0.6, 1.0),
-                "colsample_bytree": trial.suggest_float("colsample_bytree", 0.6, 1.0),
+                "colsample_bytree": trial.suggest_float("colsample_bytree", 0.6, 1.0), # Ratio of features to consider at each split
 
                 # regularization
                 #"reg_alpha": trial.suggest_float("reg_alpha", 1e-8, 10.0, log=True),
