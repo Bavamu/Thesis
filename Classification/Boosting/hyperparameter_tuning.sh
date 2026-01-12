@@ -5,9 +5,9 @@
 #SBATCH -t 3-00:00:00
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=16
-#SBATCH --mem-per-cpu=2G
-#SBATCH -o /nethome/6281281/Thesis/xgb_hp_tuning.%j.o
-#SBATCH -e /nethome/6281281/Thesis/xgb_hp_tuning.%j.e
+#SBATCH --mem-per-cpu=8G
+#SBATCH -o /nethome/6281281/Thesis/Classification/logs/xgb_hp_tuning.%j.o
+#SBATCH -e /nethome/6281281/Thesis/Classification/logs/xgb_hp_tuning.%j.e
 
 cd /nethome/6281281/Thesis/Classification/Boosting/
 
