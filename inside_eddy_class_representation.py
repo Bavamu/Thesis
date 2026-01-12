@@ -76,7 +76,8 @@ def get_inside_eddy_percentages_folder(traj_files):
 #-------------------------------------------------------------------------------------------------------
 # # Get counts for single file
 # ds = xr.open_mfdataset('/nethome/6281281/Thesis/Data/particles_2019-01-01.zarr')
-ds = xr.open_mfdataset('/nethome/6281281/Thesis/Data/ds_test_ML.zarr')
+#ds = xr.open_mfdataset('/nethome/6281281/Thesis/Data/ds_test_ML.zarr')
+ds = xr.open_mfdataset('/storage/shared/oceanparcels/output_data/data_Arjen/particles_2020-01-01.zarr')
 count_peri, count_core, Nobs = get_in_eddy_counts(ds)
 count_out = Nobs - (count_peri + count_core)    
 print(f"Number of observations inside eddy periphery: {count_peri}")
