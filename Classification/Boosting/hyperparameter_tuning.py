@@ -3,6 +3,7 @@ import xarray as xr
 import os
 import numpy as np
 import matplotlib.pyplot as plt
+import pandas as pd
 
 import optuna
 from optuna.visualization.matplotlib import plot_param_importances
@@ -17,6 +18,7 @@ from xgboost import XGBClassifier
 from sklearn.model_selection import cross_val_score
 from sklearn.metrics import log_loss
 from sklearn.model_selection import StratifiedKFold
+import psutil
 
 """
 In the optimize_hyperparameters function, the 'objective' in the param dictionary refers to the XGBoost model's internal loss 
@@ -39,7 +41,7 @@ def optimize_hyperparameters(X_train, y_train, X_test, y_test, n_trials=50, cv_f
             'eta': trial.suggest_float('eta', 0.01, 0.1),
             'reg_lambda': trial.suggest_float("reg_lambda", 1, 20),
             "tree_method": "hist",  # use "gpu_hist" if available
-            "n_jobs": 1,
+            "n_jobs": int(os.environ.get("SLURM_CPUS_PER_TASK", 1)),
             "random_state": 42,
         }
 
@@ -61,48 +63,81 @@ def optimize_hyperparameters(X_train, y_train, X_test, y_test, n_trials=50, cv_f
     study = optuna.create_study(
         study_name='XGBoost_optimization', 
         direction='minimize')
-    study.optimize(objective, n_trials=n_trials, n_jobs=int(os.environ.get("SLURM_CPUS_PER_TASK", 1)), timeout=3600)
+    study.optimize(objective, n_trials=n_trials, n_jobs=1, timeout=3600)
 
     return study 
 
 #------------------- Main script -----------------------
 
 if __name__ == '__main__':
-    ## Data preprocessing
+    ### Data preprocessing
 
-    # Temporary solution: nrows and percentages of observations in eddy periphery and core should be saved in a file!
-    # # Real data
-    load_folder = '/storage/shared/oceanparcels/output_data/data_Arjen/'
+    ## Complete data preprocessing 
+    #------------------------------------------------------------------------------------------------------
+    # Real data
+
+    # load_folder = '/storage/shared/oceanparcels/output_data/data_Arjen/'
 
     # #variables = ['dudx_linear', 'dvdx_linear', 'dudy_linear','dvdy_linear']
-    variables = variables = ['zoo_meso', 'zoo_micro', 'alka', 'dia_Fe', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe2','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
-    N_total = 339145920
-    N_peri = 4413926
-    N_core = 6460810
-    df = xr.open_mfdataset(os.path.join(load_folder, 'particles_2020-01-01.zarr')).to_dask_dataframe().dropna(how='any')
+    # variables = variables = ['zoo_meso', 'zoo_micro', 'alka', 'dia_Fe', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe2','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
+    # N_total = 339145920
+    # N_peri = 4413926
+    # N_core = 6460810
 
+    # X_train, X_test, Y_train, Y_test = preprocess(load_folder, variables, 
+    #                                               n_peri=N_peri, 
+    #                                               n_core=N_core, 
+    #                                               split_ratio=(0.75, 0.25),
+    #                                               columns_to_drop=['trajectory'])
+    
+    # X_train, X_test, Y_train, Y_test = X_train.compute(), X_test.compute(), Y_train.compute(), Y_test.compute()
+
+    #------------------------------------------------------------------------------------------------------
     # Test data
+
     # load_folder = '/nethome/6281281/Thesis/Data'
     # #variables = ['dudx_linear', 'dvdx_linear', 'dudy_linear','dvdy_linear']
     # variables = ['zoo_meso', 'zoo_micro', 'alka', 'dia_Fe', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe2','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
     # N_total = 4320
     # N_peri = 1213
     # N_core = 1197
-    # df = xr.open_mfdataset(os.path.join(load_folder, 'ds_test_ML_2020.zarr')).to_dask_dataframe().dropna(how='any')
+    
+    # X_train, X_test, Y_train, Y_test = preprocess(load_folder, variables, 
+    #                                               n_peri=N_peri, 
+    #                                               n_core=N_core, 
+    #                                               split_ratio=(0.75, 0.25),
+    #                                               columns_to_drop=['trajectory'])
+    #------------------------------------------------------------------------------------------------------
+    
+    ## Preprocessed data loading
+    #------------------------------------------------------------------------------------------------------
 
-    # Drop unwanted columns from df
-    columns_to_drop = ['trajectory', 'obs']  # adjust as needed
-    df = df.drop(columns=[col for col in columns_to_drop if col in df.columns]) 
-    X_train, X_test, Y_train, Y_test = train_test_split(df, variables, (0.75, 0.25), n_peri=N_peri, n_core=N_core, N=N_total) 
-    X_train, X_test, Y_train, Y_test = X_train.compute(), X_test.compute(), Y_train.compute(), Y_test.compute()
-    del df 
+    # Real data
+    load_folder = '/nethome/6281281/Thesis/Data/'
+    variables = ['zoo_meso', 'zoo_micro', 'alka', 'dia_Fe', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe2','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
+    df = pd.read_parquet(os.path.join(load_folder, 'preprocessed_2020-01-01.parquet'))
+    train_test_ratio = (0.75, 0.25)
+    X_train, X_val, Y_train, Y_val = train_test_split(df, train_test_ratio, variables)
+    del df
+
+    # Test
+    # load_folder = '/nethome/6281281/Thesis/Data/'
+    # variables = ['zoo_meso', 'zoo_micro', 'alka', 'dia_Fe', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe2','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
+    # df = pd.read_parquet(os.path.join(load_folder, 'preprocessed_test_ML.parquet'))
+
+    # train_test_ratio = (0.75, 0.25)
+    # X_train, X_val, Y_train, Y_val = train_test_split(df, train_test_ratio, variables)
+
 
     #------------------------------------------------------------------------------------------------------
     ### Machine learning
     results_classification_folder = '/nethome/6281281/Thesis/Results/Classification/'
     Saver = saver(results_classification_folder, model_type='XGBoost')
 
-    study = optimize_hyperparameters(X_train[variables], Y_train, X_test[variables], Y_test, n_trials=500, cv_folds=5)
+    cv_folds = 3
+    n_trials = 200
+
+    study = optimize_hyperparameters(X_train[variables], Y_train, X_val[variables], Y_val, n_trials=n_trials, cv_folds=cv_folds)
 
     # Optuna params
     # Note that this only includes hyperparameters over which Optuna iterated 
@@ -124,10 +159,10 @@ if __name__ == '__main__':
     final_model = XGBClassifier(**best_params)
     final_model.fit(X_train[variables], Y_train, verbose=False)
 
-    accuracy = get_accuracy(final_model, X_test[variables], Y_test)
+    accuracy = get_accuracy(final_model, X_val[variables], Y_val)
 
     Saver.save_model(final_model)
-    Saver.save_hp_tuning_info_to_txt(study, train_test_ratio=(0.75, 0.25), accuracy=accuracy)
+    Saver.save_hp_tuning_info_to_txt(study, train_test_ratio=train_test_ratio, accuracy=accuracy, cv_folds=cv_folds)
 
     plot_param_importances(study)
     plt.savefig(os.path.join(Saver.folder_path, 'optuna_param_importances.png'), dpi=300)

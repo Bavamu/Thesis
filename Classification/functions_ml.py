@@ -1,4 +1,5 @@
 import dask.dataframe as dd
+import pandas as pd
 import xarray as xr
 import os
 import numpy as np
@@ -7,6 +8,7 @@ import time
 import optuna
 
 from sklearn.model_selection import cross_val_score, StratifiedKFold, GridSearchCV, ParameterGrid
+from sklearn.model_selection import train_test_split as sk_train_test_split
 
 n_jobs = int(os.environ.get("SLURM_CPUS_PER_TASK", 1))
 #print(f"Using n_jobs = {n_jobs} for parallel processing.")
@@ -77,8 +79,7 @@ def get_position_eddy_center(df_core):
     lat_center = df_core['lat'].mean().compute()
     return lon_center, lat_center
 
-# frac_peri and frac_core are fractions of observations in eddy periphery and core, with respect to all observations (N)
-def train_test_split(df, var_list, ratios:list, n_peri:int, n_core:int, N:int):
+def sample_equal_class_representation(df, var_list, n_peri:int, n_core:int, separate=True):
     # Use frac_peri and frac_core to balance class representations
     # frac_outside = 1.0 - (frac_peri + frac_core) # n_outside / N
     
@@ -112,14 +113,18 @@ def train_test_split(df, var_list, ratios:list, n_peri:int, n_core:int, N:int):
     # Option 4: just randomly sample from all outside eddy points
     #df_out = df[df['inside_eddy'] == 0].sample(frac=f_out, random_state=42)
 
+    if separate:
+        return df_core, df_peri, df_out
+    else:
+        return dd.concat([df_core, df_peri, df_out])
+
+# frac_peri and frac_core are fractions of observations in eddy periphery and core, with respect to all observations (N)
+def train_test_split_lazy(df_core, df_peri, df_out, ratios:list, var_list:list):
+
     df_peri_train, df_peri_test = df_peri.random_split(ratios, random_state=42)
     df_core_train, df_core_test = df_core.random_split(ratios, random_state=42)
     df_out_train, df_out_test = df_out.random_split(ratios, random_state=42)
     #del df_peri, df_core, df_out
-
-    # DELETE
-    # print(len(df_peri_train), len(df_core_train), len(df_out_train))
-    # print(len(df_peri_test), len(df_core_test), len(df_out_test))
     
     df_train = dd.concat([df_peri_train, df_core_train, df_out_train])
     df_test = dd.concat([df_peri_test, df_core_test, df_out_test])
@@ -131,6 +136,61 @@ def train_test_split(df, var_list, ratios:list, n_peri:int, n_core:int, N:int):
     Y_train = df_train['inside_eddy'].astype("int64")#.to_dask_array(lengths=True)
     Y_test = df_test['inside_eddy'].astype("int64")#.to_dask_array(lengths=True)
 
+    return X_train, X_test, Y_train, Y_test
+
+def preprocess_lazy(file_path:str, variables:list, n_peri:int, n_core:int, **kwargs):
+    # Temporary solution: nrows and percentages of observations in eddy periphery and core should be saved in a file!
+    df = xr.open_mfdataset(file_path).to_dask_dataframe().dropna(how='any')
+
+    # Drop unwanted columns from df
+    columns_to_drop = kwargs.get('columns_to_drop', [])
+
+    split_ratio = kwargs.get('split_ratio', ())
+
+    df = df.drop(columns=[col for col in columns_to_drop if col in df.columns]) 
+    
+    if split_ratio:
+        df_core, df_peri, df_out = sample_equal_class_representation(df, variables, n_peri=n_peri, n_core=n_core, separate=True)
+        X_train, X_test, Y_train, Y_test = train_test_split_lazy(df_core, df_peri, df_out, split_ratio, variables) 
+        return X_train, X_test, Y_train, Y_test
+    else:
+        df_processed = sample_equal_class_representation(df, variables, n_peri=n_peri, n_core=n_core, separate=False)
+        return df_processed
+
+def train_test_split(df, ratios:list, var_list:list):
+    if len(ratios) == 2:
+        train_frac, val_frac = ratios
+        df_train, df_val = sk_train_test_split(df, test_size=val_frac, random_state=42, stratify=df['inside_eddy'])
+        X_train = df_train[var_list]
+        X_val = df_val[var_list]
+        Y_train = df_train['inside_eddy'].astype("int64")
+        Y_val = df_val['inside_eddy'].astype("int64")
+        return X_train, X_val, Y_train, Y_val
+    elif len(ratios) == 3:
+        train_frac, test_frac, val_frac = ratios
+        df_train, df_temp = sk_train_test_split(df, test_size=test_frac, random_state=42, stratify=df['inside_eddy'])
+        relative_test_frac = test_frac / (test_frac + val_frac)
+        df_val, df_test = sk_train_test_split(df_temp, test_size=relative_test_frac, random_state=42, stratify=df_temp['inside_eddy'])
+        X_train = df_train[var_list]
+        X_val = df_val[var_list]
+        Y_train = df_train['inside_eddy'].astype("int64")
+        Y_val = df_val['inside_eddy'].astype("int64")
+        X_test = df_test[var_list]
+        Y_test = df_test['inside_eddy'].astype("int64")
+        return X_train, X_val, X_test, Y_train, Y_val, Y_test
+    else:
+        raise ValueError("ratios must be of length 2 or 3.")
+    
+
+#def preprocess(file_path:str, variables:list, n_peri:int, n_core:int, **kwargs):
+
+
+#    ""
+def load_preprocessed_data(folder_path:str):
+    X_train = pd.read_parquet(os.path.join(folder_path, 'X_train.parquet'))
+    X_test = pd.read_parquet(os.path.join(folder_path, 'X_test.parquet'))
+    Y_train = pd.read_parquet(os.path.join(folder_path, 'Y_train.parquet'))
+    Y_test = pd.read_parquet(os.path.join(folder_path, 'Y_test.parquet'))
     return X_train, X_test, Y_train, Y_test
 
 #------------------------------------------------------------------------------------------------------

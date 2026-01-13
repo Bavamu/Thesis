@@ -4,8 +4,8 @@
 #SBATCH -p normal
 #SBATCH -t 3-00:00:00
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=16
-#SBATCH --mem-per-cpu=8G
+#SBATCH --cpus-per-task=32
+#SBATCH --mem-per-cpu=4G
 #SBATCH -o /nethome/6281281/Thesis/Classification/logs/xgb_hp_tuning.%j.o
 #SBATCH -e /nethome/6281281/Thesis/Classification/logs/xgb_hp_tuning.%j.e
 
