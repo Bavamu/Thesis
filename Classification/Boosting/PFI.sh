@@ -1,11 +1,11 @@
 #!/bin/bash -l
 #
-#SBATCH -J xgb_shap
+#SBATCH -J xgb_pfi
 #SBATCH -p normal
 #SBATCH -t 3-00:00:00
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=8
-#SBATCH --mem-per-cpu=16G
+#SBATCH --cpus-per-task=32
+#SBATCH --mem-per-cpu=4G
 #SBATCH -o /nethome/6281281/Thesis/xgb_pfi.%j.o
 #SBATCH -e /nethome/6281281/Thesis/xgb_pfi.%j.e
 

@@ -15,50 +15,50 @@ sys.path.insert(2, '/nethome/6281281/Thesis/')
 from variable_plot_settings import plot_settings_variables
 
 
-## Data preprocessing
+variables = ['T', 'S', 'zoo2', 'zoo', 'alk', 'bfe', 'caco3', 'chl', 'dchl', 'dfe', 'dic', 'doc', 'dsi', 'fe', 'goc', 'gsi', 'nchl', 'nfe', 'nh4', 'no3', 'nppv', 'o2', 'par', 'ph', 'phy2', 'phyc', 'phy', 'po4', 'poc', 'sfe']
+
+
+### Data preprocessing
+## Preprocessed data loading
+#------------------------------------------------------------------------------------------------------
 
 # Real data
-load_folder = '/storage/shared/oceanparcels/output_data/data_Arjen/'
+load_folder = '/nethome/6281281/Thesis/Data/'
+variables = ['zoo_meso', 'zoo_micro', 'alka', 'dia_Fe', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe2','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
+df = pd.read_parquet(os.path.join(load_folder, 'preprocessed_2020-01-01.parquet'))
+train_test_ratio = (0.75, 0.25)
+X_train, X_val, Y_train, Y_val = train_test_split(df, train_test_ratio, variables)
+del df
 
-variables = ['T', 'S', 'zoo2', 'zoo', 'alk', 'bfe', 'caco3', 'chl', 'dchl', 'dfe', 'dic', 'doc', 'dsi', 'fe', 'goc', 'gsi', 'nchl', 'nfe', 'nh4', 'no3', 'nppv', 'o2', 'par', 'ph', 'phy2', 'phyc', 'phy', 'po4', 'poc', 'sfe']
-model_path = "/nethome/6281281/Thesis/Results/Classification/XGBoost/2026-01-12_17:22:34"
+model_path = "/nethome/6281281/Thesis/Results/Classification/XGBoost/2026-01-13_13:45:53"
 model = joblib.load(os.path.join(model_path, "model.joblib"))
-N_total = 339145920
-N_peri = 1575188
-N_core = 3794968
-df = xr.open_mfdataset(os.path.join(load_folder, 'particles_2020-01-01.zarr')).to_dask_dataframe().dropna(how='any')
 
+# Test
+# load_folder = '/nethome/6281281/Thesis/Data/'
+# variables = ['zoo_meso', 'zoo_micro', 'alka', 'dia_Fe', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe2','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
+# df = pd.read_parquet(os.path.join(load_folder, 'preprocessed_test_ML.parquet'))
 
-# # Test data
-# load_folder = '/nethome/6281281/Thesis/Data'
-# variables = ['dudx_linear', 'dvdx_linear', 'dudy_linear','dvdy_linear']
+# train_test_ratio = (0.75, 0.25)
+# _, X_val, _, Y_val = train_test_split(df, train_test_ratio, variables)
+# del df
 
 # model_path = "/nethome/6281281/Thesis/Results/Classification/XGBoost/2026-01-02_14:50:57/"
 # model = joblib.load(os.path.join(model_path, "model.joblib"))
 
-# N_total = 4320
-# N_peri = 1237
-# N_core = 1464
-# df = xr.open_mfdataset(os.path.join(load_folder, 'ds_test_ML.zarr')).to_dask_dataframe().dropna(how='any')
-
-# Drop unwanted columns from df
-columns_to_drop = ['trajectory', 'obs']  # adjust as needed
-df = df.drop(columns=[col for col in columns_to_drop if col in df.columns]) 
-X_train, X_test, Y_train, Y_test = train_test_split(df, variables, (0.75, 0.25), n_peri=N_peri, n_core=N_core, N=N_total) 
-X_test, Y_test = X_test.compute(), Y_test.compute()
-del df 
+#------------------------------------------------------------------------------------------------------
+### Machine learning
 
 result = permutation_importance(
-    model, X_test[variables], Y_test, n_repeats=10, random_state=42, n_jobs=int(os.environ.get("SLURM_CPUS_PER_TASK", 1))
+    model, X_val[variables], Y_val, n_repeats=100, random_state=42, n_jobs=int(os.environ.get("SLURM_CPUS_PER_TASK", 1))
 )
 
 sorted_importances_idx = result.importances_mean.argsort()
 importances = pd.DataFrame(
     result.importances[sorted_importances_idx].T,
-    columns=X_test[variables].columns[sorted_importances_idx],
+    columns=X_val[variables].columns[sorted_importances_idx],
 )
 ax = importances.plot.box(vert=False, whis=10)
-ax.set_title("Permutation Importances (test set)")
+ax.set_title("Permutation Importances (validation set)")
 ax.axvline(x=0, color="k", linestyle="--")
 ax.set_xlabel("Decrease in accuracy score")
 ax.figure.tight_layout()
