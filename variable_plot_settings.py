@@ -40,12 +40,12 @@ plot_settings_variables = {
         symbol='S',
         unit='g/kg',
         colormap=ocm.haline),
-    'aa': VariablePlotSettings(
-        variable_name_dataset='algae_amount',
-        description='algae amount',
-        symbol='', # CHECK!
-        unit='',
-        colormap=ocm.algae),
+    # 'aa': VariablePlotSettings(
+    #     variable_name_dataset='algae_amount',
+    #     description='algae amount',
+    #     symbol='', # CHECK!
+    #     unit='',
+    #     colormap=ocm.algae),
     "dudx_linear": VariablePlotSettings(
         variable_name_dataset='dudx',
         description='',

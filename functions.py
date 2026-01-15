@@ -59,7 +59,7 @@ def get_traj_min_max_lon_lat(ds):
 # Get lon, lat (np arrays) of particles inside eddy periphery (inside_eddy == 1) or eddy core (inside_eddy == 2)
 # Input dataset should only contain one time (obs).  
 def get_lon_lat_inside_eddy(ds_traj, inside_eddy: int):
-    mask = ds_traj['inside_eddy'].values == inside_eddy  # Note: shape = (Ntraj, 1)
+    mask = ds_traj['inside_eddy'].values == inside_eddy  # Note: sometimes shape = (Ntraj, 1)
     if mask.ndim == 2:
         mask = mask[:, 0] # Reduce to (Ntraj,)
     lon = ds_traj['lon'].isel(trajectory=mask).values
@@ -69,7 +69,8 @@ def get_lon_lat_inside_eddy(ds_traj, inside_eddy: int):
 # Get min and max lon and lat of particles inside eddy for one time (observation) in dataset. 
 def get_min_max_lon_lat_in_eddy_traj(ds_traj):
     mask = ds_traj.inside_eddy.values > 0
-    mask = mask[:, 0]  # Reduce to (Ntraj,)
+    if mask.ndim == 2:
+        mask = mask[:, 0]  # Reduce to (Ntraj,)
     lon = ds_traj['lon'].isel(trajectory=mask).values
     lat = ds_traj['lat'].isel(trajectory=mask).values
 
