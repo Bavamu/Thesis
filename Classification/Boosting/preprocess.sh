@@ -5,7 +5,7 @@
 #SBATCH -t 3-00:00:00
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=3
-#SBATCH --mem-per-cpu=20G
+#SBATCH --mem-per-cpu=40G
 #SBATCH -o /nethome/6281281/Thesis/Classification/logs/preprocess_data.%j.o
 #SBATCH -e /nethome/6281281/Thesis/Classification/logs/preprocess_data.%j.e
 
