@@ -15,7 +15,6 @@ sys.path.insert(2, '/nethome/6281281/Thesis/')
 from variable_plot_settings import plot_settings_variables
 
 
-variables = ['T', 'S', 'zoo2', 'zoo', 'alk', 'bfe', 'caco3', 'chl', 'dchl', 'dfe', 'dic', 'doc', 'dsi', 'fe', 'goc', 'gsi', 'nchl', 'nfe', 'nh4', 'no3', 'nppv', 'o2', 'par', 'ph', 'phy2', 'phyc', 'phy', 'po4', 'poc', 'sfe']
 
 
 ### Data preprocessing
@@ -24,13 +23,13 @@ variables = ['T', 'S', 'zoo2', 'zoo', 'alk', 'bfe', 'caco3', 'chl', 'dchl', 'dfe
 
 # Real data
 load_folder = '/nethome/6281281/Thesis/Data/'
-variables = ['zoo_meso', 'zoo_micro', 'alka', 'dia_Fe', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe2','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
+variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'dia_Fe', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe2','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
 df = pd.read_parquet(os.path.join(load_folder, 'preprocessed_2020-01-01.parquet'))
 train_test_ratio = (0.75, 0.25)
 X_train, X_val, Y_train, Y_val = train_test_split(df, train_test_ratio, variables)
 del df
 
-model_path = "/nethome/6281281/Thesis/Results/Classification/XGBoost/2026-01-13_13:45:53"
+model_path = "/nethome/6281281/Thesis/Results/Classification/XGBoost/2026-01-15_14:43:00/"
 model = joblib.load(os.path.join(model_path, "model.joblib"))
 
 # Test
@@ -57,6 +56,8 @@ importances = pd.DataFrame(
     result.importances[sorted_importances_idx].T,
     columns=X_val[variables].columns[sorted_importances_idx],
 )
+importances.to_csv(os.path.join(model_path, "permutation_importances.csv"), index=False)
+
 ax = importances.plot.box(vert=False, whis=10)
 ax.set_title("Permutation Importances (validation set)")
 ax.axvline(x=0, color="k", linestyle="--")
