@@ -7,3 +7,5 @@
 *.jpg
 *.png
 *.txt
+*.e
+*.o
