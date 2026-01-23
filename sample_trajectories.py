@@ -5,6 +5,8 @@ import xarray as xr
 import matplotlib.pyplot as plt
 import os
 
+
+
 class trajectorySampler:
     def __init__(self, ds):
         self.ds = ds
@@ -155,18 +157,69 @@ class trajectorySampler:
 #print(xarr['trajectory'].values)
 
 # Real data
+# data_folder = '/storage/shared/oceanparcels/output_data/data_Arjen/'
+# file_name = 'particles_2020-01-01.zarr'
+# file_path = os.path.join(data_folder, file_name)
+# xarr = xr.open_mfdataset(file_path)
+
+# sampler = trajectorySampler(xarr)
+# sampled_xarr = sampler.sample()
+
+# save_folder = '/nethome/6281281/Thesis/Data'
+# save_path = os.path.join(save_folder, 'ds_preprocessed_2020-01-01.zarr')
+# sampled_xarr.to_zarr(save_path, mode='w')
+
+#---------------------------------------------------------------------------------------
+## Test whether the number of outside trajectories is correctly sampled
+def print_in_eddy_ratios(ds):
+    ## Get counts of inside eddy periphery and core   
+    # Flatten the inside_eddy array to 1D
+    inside_eddy_flat = ds['inside_eddy'].values.flatten()
+
+    # Use np.unique to count occurrences of each value
+    unique, counts = np.unique(inside_eddy_flat, return_counts=True)
+ 
+    count_peri = 0
+    count_core = 0
+
+    if 1 in unique:
+        count_peri = counts[1]
+    if 2 in unique:
+        count_core = counts[2]
+
+    counts_total = np.sum(counts)
+
+    print(f"Ratio of observations inside eddy periphery: {count_peri/counts_total}")
+    print(f"Ratio of observations inside eddy core: {count_core/counts_total}")
+    print("\n")
+    print("Ratio of observations inside eddy: "
+          f"{(count_peri + count_core)/counts_total}")
+    print(f"Ratio of observations not inside eddy: {(counts_total - (count_peri + count_core))/counts_total}")
+
+
 data_folder = '/storage/shared/oceanparcels/output_data/data_Arjen/'
 file_name = 'particles_2020-01-01.zarr'
 file_path = os.path.join(data_folder, file_name)
 xarr = xr.open_mfdataset(file_path)
 
+# Nsamples = 1000
+# Ntraj = xarr.dims['trajectory']
+
+# np.random.seed(42)
+# indices = np.random.randint(0, Ntraj - 1, Nsamples, dtype=int)
+# xarr = xarr.isel(trajectory=indices)
+
+#print_in_eddy_ratios(xarr)
+
 sampler = trajectorySampler(xarr)
 sampled_xarr = sampler.sample()
 
-save_folder = '/nethome/6281281/Thesis/Data'
-save_path = os.path.join(save_folder, 'ds_preprocessed_2020-01-01.zarr')
+#print("\n")
+#print_in_eddy_ratios(sampled_xarr)
 
-## Test get_ind_pure_out
+
+#---------------------------------------------------------------------------------------
+## Test whether sampler correctly selects outside trajectories closest to eddy center
 # Nobs = 480
 # Ntraj = 10
 # traj_arr = np.arange(Ntraj)
