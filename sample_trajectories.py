@@ -50,9 +50,13 @@ class trajectorySampler:
     def get_total_imbalance_vector(self, delta):
         return np.sum(delta, axis=0)
     
-    def get_imbalance_measure(self, df_counts):
-        totals = np.sum(df_counts, axis=0)
-        return totals.max() - totals.min()
+    def get_imbalance(self):
+        imb = max(self.N0, self.N1, self.N2) - min(self.N0, self.N1, self.N2)
+        return imb
+    
+    def get_obs_thresh(self, thresh:float):
+        return int((self.N0 + self.N1 + self.N2) * thresh)
+      
     
     def equalization_pass(self, ind, delta, D, D_norm, max_remove, thresh):
         #D_norm = np.linalg.norm(D)
@@ -78,16 +82,12 @@ class trajectorySampler:
 
         return ind_remove[ind_remove != -1]
     
-    def equalization_pass(self, counts_df, max_remove:int, N_thresh:int):
+    def equalization_pass(self, max_remove:int, thresh:float):
         
-        totals = np.sum(counts_df, axis=0)
-        N0 = totals["outside"]
-        N1 = totals["periphery"]
-        N2 = totals["core"]
-        imb = max(N0, N1, N2) - min(N0, N1, N2)
+        self.imbalance = self.get_imbalance()
         #N_thresh = int((N0 + N1 + N2) * thresh)  
 
-        ind, delta = self.get_imbalance_vectors(counts_df)
+        ind, delta = self.get_imbalance_vectors(self.counts)
         D = self.get_total_imbalance_vector(delta)
         D_norm = np.linalg.norm(D)
 
@@ -97,28 +97,35 @@ class trajectorySampler:
         sort_indices = np.argsort(p_t)[::-1]
         p_t = p_t[sort_indices]
         ind = ind[sort_indices]
-        counts_df = counts_df.iloc[sort_indices]
+        self.counts = self.counts.iloc[sort_indices]
 
+        
         for ii in range(max_remove):
-            if imb <= N_thresh:
-                return counts_df[ii:], imb#, N_thresh
+            if self.imbalance <= self.Nthresh:
+                return#, N_thresh
             
-            N0 -= counts_df.iloc[ii, 0]
-            N1 -= counts_df.iloc[ii, 1]
-            N2 -= counts_df.iloc[ii, 2]
-            imb = max(N0, N1, N2) - min(N0, N1, N2)
+            self.N0 -= self.counts.iloc[ii, 0]
+            self.N1 -= self.counts.iloc[ii, 1]
+            self.N2 -= self.counts.iloc[ii, 2]
+            self.imbalance = self.get_imbalance()
+            self.Nthresh = self.get_obs_thresh(thresh)
+            self.f.write(f"{self.counts.iloc[ii, 0]} \t {self.counts.iloc[ii, 1]} \t {self.counts.iloc[ii, 2]}\n")
 
-            #N_thresh = int((N0 + N1 + N2) * thresh) 
-
-        return counts_df.iloc[max_remove:], imb#, N_thresh
+        self.counts = self.counts.iloc[max_remove:]
 
     
     def equalize_class_repr(self, df_counts, thresh:float, max_remove_frac_per_pass:float, max_iters:int=1000):
         
         totals = np.sum(df_counts, axis=0)
-        imbalance = totals.max() - totals.min()
+        self.N0 = totals["outside"]
+        self.N1 = totals["periphery"]
+        self.N2 = totals["core"]
+        self.Nthresh = self.get_obs_thresh(thresh)
 
-        counts = df_counts.copy()
+        self.imbalance = self.get_imbalance()
+
+        # Note: alias
+        self.counts = df_counts
 
         #max_remove_per_pass = int(len(df_counts) * max_remove_frac_per_pass)
 
@@ -131,24 +138,30 @@ class trajectorySampler:
         #N_total = np.sum(totals.values)
         #N_thresh = int(N_total * thresh)
 
+        # REMOVE
+        self.f = open("test.txt", 'w')
+
         ii = 0
-        while (imbalance > thresh):
-            N_thresh = int(np.sum(counts.values) * thresh)
+        while (self.imbalance > self.Nthresh):
             #N_thresh = thresh
-            max_remove_per_pass = int(len(counts) * max_remove_frac_per_pass)
-            counts, imbalance = self.equalization_pass(counts, max_remove_per_pass, N_thresh)
+            max_remove_per_pass = int(len(self.counts) * max_remove_frac_per_pass)
+            if max_remove_per_pass == 0:
+                break
+
+            self.f.write(f"Iteration {ii}: {self.N0} \t {self.N1} \t {self.N2}\n")
+            self.equalization_pass(max_remove_per_pass, thresh)
 
             if ii > max_iters:
                 print("Maximum number of iterations reached in equalize_class_repr.")
                 break
             ii += 1
-
-        Nobs = np.sum(counts)
-        print(f"Removed {len(df_counts) - len(counts)} trajectories to equalize class representation.")
-        print("Class ratios after equalization:\n outside:", counts['outside'].sum()/Nobs, 
-              ", periphery:", counts['periphery'].sum()/Nobs, ", core:", counts['core'].sum()/Nobs)
+        self.f.close()
+        Nobs = self.N0 + self.N1 + self.N2
+        print(f"Removed {len(df_counts) - len(self.counts)} trajectories to equalize class representation.")
+        print("Class ratios after equalization:\n outside:", self.N0/Nobs, 
+              ", periphery:", self.N1/Nobs, ", core:", self.N2/Nobs)
         
-        return counts.index.values.astype(int)
+        return self.counts.index.values.astype(int)
             
     # def equalize_class_repr(self, df_counts, thresh:float, max_remove_frac_per_pass:float):
 
@@ -259,7 +272,7 @@ class trajectorySampler:
 
         return lowest_indices
     
-    def sample(self):
+    def sample(self, thresh, max_remove_frac_per_pass):
         # Get the subset of trajectories with at least one point inside eddy periphery or core
         core_mask = self.get_inside_eddy_mask(self.ds, eddy_class=2, mode='any')
         periphery_mask = self.get_inside_eddy_mask(self.ds, eddy_class=1, mode='any')
@@ -273,7 +286,7 @@ class trajectorySampler:
         # Use an integer threshold for the maximum allowed difference in counts between classes
         #ind_to_keep = self.equalize_class_repr(df_counts, thresh=120, max_remove_frac_per_pass=0.2)
         # Use a fraction threshold for the maximum allowed difference in counts between classes
-        ind_to_keep = self.equalize_class_repr(df_counts, thresh=0.05, max_remove_frac_per_pass=0.1)
+        ind_to_keep = self.equalize_class_repr(df_counts, thresh=thresh, max_remove_frac_per_pass=max_remove_frac_per_pass)
 
         return self.ds.sel(trajectory=ind_to_keep)
     
@@ -339,7 +352,7 @@ xarr = xarr.isel(trajectory=indices)
 print_in_eddy_ratios(xarr)
 
 sampler = trajectorySampler(xarr)
-sampled_xarr = sampler.sample()
+sampled_xarr = sampler.sample(thresh=0.1, max_remove_frac_per_pass=0.1)
 
 print("\n")
 print_in_eddy_ratios(sampled_xarr)
