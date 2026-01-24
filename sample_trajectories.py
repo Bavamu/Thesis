@@ -6,7 +6,6 @@ import matplotlib.pyplot as plt
 import os
 
 
-
 class trajectorySampler:
     def __init__(self, ds):
         self.ds = ds
@@ -28,7 +27,7 @@ class trajectorySampler:
     # Method which returns a Pandas DataFrame with counts of the observations of different inside eddy classes
     # for each trajectory in the input dataset. The index column corresponds to the trajectory indices, and the 
     # last three columns correspond to the counts of outside, periphery, and core observations, respectively.
-    def get_counts_inside_eddy_states(self, ds):
+    def get_class_counts(self, ds):
         #n_obs = ds.dims['obs']
         c_core_array = (ds['inside_eddy'] == 2).sum(dim='obs').values
         c_peri_array = (ds['inside_eddy'] == 1).sum(dim='obs').values
@@ -42,53 +41,199 @@ class trajectorySampler:
             'core' : c_core_array
         }, index=indices)
     
+    def get_imbalance_vectors(self, df_counts):
+        c0 = df_counts["outside"].to_numpy()
+        c1 = df_counts["periphery"].to_numpy()
+        c2 = df_counts["core"].to_numpy()
+        return df_counts.index.values, np.column_stack([c0 - c1, c0 - c2])
+    
+    def get_total_imbalance_vector(self, delta):
+        return np.sum(delta, axis=0)
+    
+    def get_imbalance_measure(self, df_counts):
+        totals = np.sum(df_counts, axis=0)
+        return totals.max() - totals.min()
+    
+    def equalization_pass(self, ind, delta, D, D_norm, max_remove, thresh):
+        #D_norm = np.linalg.norm(D)
+        D_norm_approx = D_norm
+        
+        u = D / D_norm
+        p_t = delta @ u
+
+        sort_indices = np.argsort(p_t)[::-1]
+        u = u[sort_indices]
+        p_t = p_t[sort_indices]
+        ind = ind[sort_indices]
+
+        ii = 0
+        ind_remove = np.ones(max_remove, dtype=int) * -1
+        while (ii < max_remove):
+            if D_norm_approx <= thresh:
+                return ind_remove[ind_remove != -1]
+
+            D_norm_approx -= p_t[ii]
+            ind_remove[ii] = ind[ii]
+            ii += 1
+
+        return ind_remove[ind_remove != -1]
+    
+    def equalization_pass(self, counts_df, max_remove:int, N_thresh:int):
+        
+        totals = np.sum(counts_df, axis=0)
+        N0 = totals["outside"]
+        N1 = totals["periphery"]
+        N2 = totals["core"]
+        imb = max(N0, N1, N2) - min(N0, N1, N2)
+        #N_thresh = int((N0 + N1 + N2) * thresh)  
+
+        ind, delta = self.get_imbalance_vectors(counts_df)
+        D = self.get_total_imbalance_vector(delta)
+        D_norm = np.linalg.norm(D)
+
+        u = D / D_norm
+        p_t = delta @ u
+
+        sort_indices = np.argsort(p_t)[::-1]
+        p_t = p_t[sort_indices]
+        ind = ind[sort_indices]
+        counts_df = counts_df.iloc[sort_indices]
+
+        for ii in range(max_remove):
+            if imb <= N_thresh:
+                return counts_df[ii:], imb#, N_thresh
+            
+            N0 -= counts_df.iloc[ii, 0]
+            N1 -= counts_df.iloc[ii, 1]
+            N2 -= counts_df.iloc[ii, 2]
+            imb = max(N0, N1, N2) - min(N0, N1, N2)
+
+            #N_thresh = int((N0 + N1 + N2) * thresh) 
+
+        return counts_df.iloc[max_remove:], imb#, N_thresh
+
+    
+    def equalize_class_repr(self, df_counts, thresh:float, max_remove_frac_per_pass:float, max_iters:int=1000):
+        
+        totals = np.sum(df_counts, axis=0)
+        imbalance = totals.max() - totals.min()
+
+        counts = df_counts.copy()
+
+        #max_remove_per_pass = int(len(df_counts) * max_remove_frac_per_pass)
+
+        # if type(thresh) == float:
+        #     N_total = np.sum(totals.values)
+        #     N_thresh = int(N_total * thresh)
+        # elif type(thresh) == int:
+        #     N_thresh = thresh
+
+        #N_total = np.sum(totals.values)
+        #N_thresh = int(N_total * thresh)
+
+        ii = 0
+        while (imbalance > thresh):
+            N_thresh = int(np.sum(counts.values) * thresh)
+            #N_thresh = thresh
+            max_remove_per_pass = int(len(counts) * max_remove_frac_per_pass)
+            counts, imbalance = self.equalization_pass(counts, max_remove_per_pass, N_thresh)
+
+            if ii > max_iters:
+                print("Maximum number of iterations reached in equalize_class_repr.")
+                break
+            ii += 1
+
+        Nobs = np.sum(counts)
+        print(f"Removed {len(df_counts) - len(counts)} trajectories to equalize class representation.")
+        print("Class ratios after equalization:\n outside:", counts['outside'].sum()/Nobs, 
+              ", periphery:", counts['periphery'].sum()/Nobs, ", core:", counts['core'].sum()/Nobs)
+        
+        return counts.index.values.astype(int)
+            
+    # def equalize_class_repr(self, df_counts, thresh:float, max_remove_frac_per_pass:float):
+
+    #     ind, delta = self.get_imbalance_vectors(df_counts)
+    #     D = self.get_total_imbalance_vector(delta)
+    #     D_norm = np.linalg.norm(D)
+
+    #     imbalance = self.get_imbalance_measure(df_counts)
+
+    #     N_total = np.sum(df_counts)
+    #     N_thresh = N_total * thresh
+
+    #     max_remove_per_pass = int(len(df_counts) * max_remove_frac_per_pass)
+
+    #     ind_to_remove = []
+
+    #     while np.linalg.norm(D) > thresh:
+    #         ind_remove = self.equalization_pass(ind, delta, D, D_norm, max_remove_per_pass, thresh)
+    #         ind_to_remove.append(ind_remove)
+
+    #         # Update counts
+    #         df_counts = df_counts.drop(index=ind_remove)
+    #         ind, delta = self.get_imbalance_vectors(df_counts)
+    #         D = self.get_total_imbalance_vector(delta)
+    #         D_norm = np.linalg.norm(D)
+    #     ind_to_keep = df_counts.index.values.astype(int)
+
+    #     n_out = df_counts['outside'].sum()
+    #     n_peri = df_counts['periphery'].sum()
+    #     n_core = df_counts['core'].sum()
+
+    #     print(f"Removed {len(ind_to_remove)} trajectories to equalize class representation.")
+    #     print("Class counts after equalization:\n outside:", n_out, 
+    #           ", periphery:", n_peri, ", core:", n_core)
+
+    #     return ind_to_keep
+
+    
     # Method to equalize class representation between two specified classes by removing trajectories
     # from the majority class until the difference in counts is below a given threshold. The input is
     # a Pandas DataFrame with counts of different classes for each trajectory, and a tuple classes 
     # containing strings corresponding to the column names of the classes to be equalized.
     # Returns the indices of the trajectories to keep, along with the counts of the minority and majority classes
     # after equalization.
-    def equalize_class_representation(self, df_counts, classes:tuple, thresh=480):
-        c_total = np.sum(df_counts, axis=0)
-        c1, c2 = classes
+    # def equalize_class_representation(self, df_counts, classes:tuple, thresh=480):
+    #     c_total = np.sum(df_counts, axis=0)
+    #     c1, c2 = classes
 
-        if c_total[c1] < c_total[c2]:
-            self.class_minor = c1
-            self.class_major = c2
-        elif c_total[c2] < c_total[c1]:
-            self.class_minor = c2
-            self.class_major = c1
-        else:
-            return df_counts.index.values.astype(int)
+    #     if c_total[c1] < c_total[c2]:
+    #         self.class_minor = c1
+    #         self.class_major = c2
+    #     elif c_total[c2] < c_total[c1]:
+    #         self.class_minor = c2
+    #         self.class_major = c1
+    #     else:
+    #         return df_counts.index.values.astype(int)
         
-        # We delete the trajectories with the highest counts in the majority class (and the lowest counts in the minority class)
-        # This way we minimize the number of trajectories removed to reach equal class representation
-        df_counts.sort_values(by=[self.class_major, self.class_minor], ascending=[False, True], inplace=True)
-        N_minor = c_total[self.class_minor]
-        N_major = c_total[self.class_major]
-        N_out = c_total['outside']
+    #     # We delete the trajectories with the highest counts in the majority class (and the lowest counts in the minority class)
+    #     # This way we minimize the number of trajectories removed to reach equal class representation
+    #     df_counts.sort_values(by=[self.class_major, self.class_minor], ascending=[False, True], inplace=True)
+    #     N_minor = c_total[self.class_minor]
+    #     N_major = c_total[self.class_major]
+    #     N_out = c_total['outside']
 
-        # Use cumulative sums to determine which trajectories to keep
-        df_difference = df_counts[["outside", self.class_major, self.class_minor]].cumsum()
-        df_difference[self.class_major] = N_major - df_difference[self.class_major]
-        df_difference[self.class_minor] = N_minor - df_difference[self.class_minor]
-        df_difference['outside'] = N_out - df_difference['outside']
+    #     # Use cumulative sums to determine which trajectories to keep
+    #     df_difference = df_counts[["outside", self.class_major, self.class_minor]].cumsum()
+    #     df_difference[self.class_major] = N_major - df_difference[self.class_major]
+    #     df_difference[self.class_minor] = N_minor - df_difference[self.class_minor]
+    #     df_difference['outside'] = N_out - df_difference['outside']
 
-        # In df_difference, the rows correspond to the counts that you get after removing the trajectory indicated by
-        # the index of that row. Hence the trajectory indices to keep correspond to positions 1:end. 
-        # Row 0 corresponds to the actual counts that we end up with. 
-        indices = df_difference[df_difference[self.class_major] - df_difference[self.class_minor] <= thresh].index
-        ind_to_keep = indices[1:]
-        # Class counts after equalization
-        counts_minor = df_difference[self.class_minor].loc[indices[0]]
-        counts_major = df_difference[self.class_major].loc[indices[0]]
-        counts_out = df_difference['outside'].loc[indices[0]]
+    #     # In df_difference, the rows correspond to the counts that you get after removing the trajectory indicated by
+    #     # the index of that row. Hence the trajectory indices to keep correspond to positions 1:end. 
+    #     # Row 0 corresponds to the actual counts that we end up with. 
+    #     indices = df_difference[df_difference[self.class_major] - df_difference[self.class_minor] <= thresh].index
+    #     ind_to_keep = indices[1:]
+    #     # Class counts after equalization
+    #     counts_minor = df_difference[self.class_minor].loc[indices[0]]
+    #     counts_major = df_difference[self.class_major].loc[indices[0]]
+    #     counts_out = df_difference['outside'].loc[indices[0]]
         
-        # print("Class counts after equalization:\n class minor:", counts_minor, 
-        #       ", class major:", counts_major)
-        print(f"Removed {len(df_counts) - len(ind_to_keep)} trajectories to equalize class representation.")  
+    #     # print("Class counts after equalization:\n class minor:", counts_minor, 
+    #     #       ", class major:", counts_major)
+    #     print(f"Removed {len(df_counts) - len(ind_to_keep)} trajectories to equalize class representation.")  
 
-        return ind_to_keep.values, counts_minor, counts_major, counts_out
+    #     return ind_to_keep.values, counts_minor, counts_major, counts_out
     
     def get_ind_pure_out(self, ds, Ntraj):
         # Select trajectories that stay outside eddy for entire time
@@ -121,34 +266,16 @@ class trajectorySampler:
         subset_mask = core_mask | periphery_mask
         ds_core_peri = self.ds.isel(trajectory=subset_mask.values)
 
-        # For these trajectories, get counts of observations outside, in periphery, and in core
-        counts = self.get_counts_inside_eddy_states(ds_core_peri)
-        # Get indices equalize the periphery and core class representation
-        ind_to_keep, n_minor, n_major, n_out = self.equalize_class_representation(counts, ('periphery', 'core'))
+        # Get counts of different inside eddy classes for each trajectory in the subset
+        df_counts = self.get_class_counts(ds_core_peri)
 
-        # Add trajectories which stay outside eddy for entire time to equalize outside class representation. 
-        # This number is equal to the nr of minority class observations (core or periphery) after equalization
-        # minus the number of outside observations already present in the selected trajectories.
-        
-        # Determine nr of observations in minority class (core or periphery)
-        n_cp = min(n_minor, n_major) # Number of observations in minority class (core or periphery)
-        # Nr of outside observations to add
-        n_obs = n_cp - n_out
-        # Number of outside trajectories to add (rounded down)
-        n_traj = n_obs // 480
+        # Equalize class representation between outside, periphery, and core classes
+        # Use an integer threshold for the maximum allowed difference in counts between classes
+        #ind_to_keep = self.equalize_class_repr(df_counts, thresh=120, max_remove_frac_per_pass=0.2)
+        # Use a fraction threshold for the maximum allowed difference in counts between classes
+        ind_to_keep = self.equalize_class_repr(df_counts, thresh=0.05, max_remove_frac_per_pass=0.1)
 
-        # Get indices of outside trajectories to add. These indices correspond to the outside trajectories
-        # which on average remain closest to the eddy center.
-        ind_out = self.get_ind_pure_out(self.ds, Ntraj=n_traj)
-        combined_indices = np.concatenate([ind_to_keep, ind_out])
-
-        N_out = n_out + n_traj * 480
-        N_obs = n_minor + n_major + N_out
-
-        print("Class representation after sampling:")
-        print(f"Outside: {N_out/N_obs}, {self.class_minor}: {n_minor/N_obs}, {self.class_major}: {n_major/N_obs}")
-
-        return self.ds.sel(trajectory=combined_indices)
+        return self.ds.sel(trajectory=ind_to_keep)
     
 
 # Test dataset
@@ -170,7 +297,7 @@ class trajectorySampler:
 # sampled_xarr.to_zarr(save_path, mode='w')
 
 #---------------------------------------------------------------------------------------
-## Test whether the number of outside trajectories is correctly sampled
+# Test whether the number of outside trajectories is correctly sampled
 def print_in_eddy_ratios(ds):
     ## Get counts of inside eddy periphery and core   
     # Flatten the inside_eddy array to 1D
@@ -182,19 +309,19 @@ def print_in_eddy_ratios(ds):
     count_peri = 0
     count_core = 0
 
+    if 0 in unique:
+        count_out = counts[0]
     if 1 in unique:
         count_peri = counts[1]
     if 2 in unique:
         count_core = counts[2]
 
     counts_total = np.sum(counts)
-
-    print(f"Ratio of observations inside eddy periphery: {count_peri/counts_total}")
-    print(f"Ratio of observations inside eddy core: {count_core/counts_total}")
-    print("\n")
-    print("Ratio of observations inside eddy: "
-          f"{(count_peri + count_core)/counts_total}")
-    print(f"Ratio of observations not inside eddy: {(counts_total - (count_peri + count_core))/counts_total}")
+    print(f"outside: counts:{count_out} \t ratio: {count_out/counts_total}\n")
+    print(f"Periphery: counts:{count_peri} \t ratio: {count_peri/counts_total}\n")
+    print(f"Core: counts:{count_core} \t ratio: {count_core/counts_total}\n")
+    print(f"Total counts: {counts_total}\n")
+    #print(f"Ratio of observations not inside eddy: {(counts_total - (count_peri + count_core))/counts_total}")
 
 
 data_folder = '/storage/shared/oceanparcels/output_data/data_Arjen/'
@@ -202,20 +329,20 @@ file_name = 'particles_2020-01-01.zarr'
 file_path = os.path.join(data_folder, file_name)
 xarr = xr.open_mfdataset(file_path)
 
-# Nsamples = 1000
-# Ntraj = xarr.dims['trajectory']
+Nsamples = 1000
+Ntraj = xarr.dims['trajectory']
 
-# np.random.seed(42)
-# indices = np.random.randint(0, Ntraj - 1, Nsamples, dtype=int)
-# xarr = xarr.isel(trajectory=indices)
+np.random.seed(42)
+indices = np.random.randint(0, Ntraj - 1, Nsamples, dtype=int)
+xarr = xarr.isel(trajectory=indices)
 
-#print_in_eddy_ratios(xarr)
+print_in_eddy_ratios(xarr)
 
 sampler = trajectorySampler(xarr)
 sampled_xarr = sampler.sample()
 
-#print("\n")
-#print_in_eddy_ratios(sampled_xarr)
+print("\n")
+print_in_eddy_ratios(sampled_xarr)
 
 
 #---------------------------------------------------------------------------------------
@@ -259,13 +386,13 @@ sampled_xarr = sampler.sample()
 
 # ## Test functions
 # sampler = trajectorySampler(ds_test)
-# ds_sel = sampler.sample()
+# df_counts = sampler.get_class_counts(ds_test)
+# ind_to_keep = sampler.equalize_class_repr(df_counts, thresh=0.05, max_remove_frac_per_pass=0.2)
 
-# combined_indices = ds_sel['trajectory'].values
 
 # colors = {0: 'blue', 1: 'green', 2: 'red'}
 # fig, ax = plt.subplots()
-# for traj in combined_indices:
+# for traj in ind_to_keep:
 #     inside_eddy = np.unique(inside_eddy_arr[traj, :])[0]
 #     ax.scatter(ds_test['lon'].isel(trajectory=traj), ds_test['lat'].isel(trajectory=traj), color = colors[inside_eddy])
 
