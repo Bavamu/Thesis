@@ -11,8 +11,8 @@ from sklearn.inspection import permutation_importance
 import sys
 sys.path.insert(1, '/nethome/6281281/Thesis/Classification')
 from functions_ml import train_test_split, get_accuracy, get_accuracy_hyperparameter, grid_search, acc_hyperparameter_plot, saver
-sys.path.insert(2, '/nethome/6281281/Thesis/')
-from variable_plot_settings import plot_settings_variables
+#sys.path.insert(2, '/nethome/6281281/Thesis/')
+#from variable_plot_settings import plot_settings_variables
 
 
 
@@ -47,8 +47,9 @@ model = joblib.load(os.path.join(model_path, "model.joblib"))
 #------------------------------------------------------------------------------------------------------
 ### Machine learning
 
+# Default random state is 42
 result = permutation_importance(
-    model, X_val[variables], Y_val, n_repeats=100, random_state=42, n_jobs=int(os.environ.get("SLURM_CPUS_PER_TASK", 1))
+    model, X_val[variables], Y_val, n_repeats=100, random_state=26, n_jobs=int(os.environ.get("SLURM_CPUS_PER_TASK", 1))
 )
 
 sorted_importances_idx = result.importances_mean.argsort()
