@@ -91,11 +91,11 @@ def plot_autocorr(ax, time, df_corr, variables):
     ax.legend()
 
 variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'dia_Fe', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe2','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
-#variables = ['zoo_meso', 'absolute_salinity']
+# variables = ['conservative_temperature', 'absolute_salinity']
 
 # Real data
 load_folder = '/nethome/6281281/Thesis/Data/'
-ds_path = os.path.join(load_folder, 'ds_preprocessed_2020-01-01.zarr')
+ds_path = os.path.join(load_folder, 'ds_preprocessed_2020-01-01.nc')
 results_folder = '/nethome/6281281/Thesis/Results/DataExploration/LagTimes/2020_01_01/'
 
 # Test data
@@ -103,34 +103,28 @@ results_folder = '/nethome/6281281/Thesis/Results/DataExploration/LagTimes/2020_
 # ds_path = os.path.join(load_folder, 'ds_test_ML_2020.zarr')
 # results_folder = '/nethome/6281281/Thesis/Results/DataExploration/LagTimes/Test/'
 
+#--------------------------------------------------------------------------------------
+## Get autocorrelation times
 # Open dataset and convert to DataFrame
 ds = xr.open_mfdataset(ds_path)
 
-## Get autocorrelation trends for entire dataset
-time, df_corr, df_std = get_autocorr_trends(ds, variables, n_lags=150)
-df_lag_times = get_autocorr_times(time, df_corr)
+# Get autocorrelation trends for entire dataset
+# time, df_corr, df_std = get_autocorr_trends(ds, variables, n_lags=150)
+# df_lag_times = get_autocorr_times(time, df_corr)
 
+# os.makedirs(results_folder, exist_ok=True)
+# df_corr.to_csv(os.path.join(results_folder, 'df_corr.csv'))
+# df_std.to_csv(os.path.join(results_folder, 'df_std.csv'))
+# df_lag_times.to_csv(os.path.join(results_folder, 'df_lag_times.csv'))
 
+## Get autocorrelation times for pure core trajectories
+ds_core = sample_eddy_class(ds, 2)
+time_core, df_corr_core, df_std_core = get_autocorr_trends(ds_core, variables, n_lags=150)
+df_lag_times_core = get_autocorr_times(time_core, df_corr_core) 
 os.makedirs(results_folder, exist_ok=True)
-df_corr.to_csv(os.path.join(results_folder, 'df_corr.csv'))
-df_std.to_csv(os.path.join(results_folder, 'df_std.csv'))
-df_lag_times.to_csv(os.path.join(results_folder, 'df_lag_times.csv'))
-
-# Get autocorrelation times for core trajectories
-# ds_core = sample_eddy_class(ds, 2)
-# time_core, df_corr_core, df_std_core = get_autocorr_trends(ds_core, variables, n_lags=150)
-# df_lag_times_core = get_autocorr_times(time_core, df_corr_core) 
-# df_corr_core.to_csv(os.path.join(results_folder, 'df_corr_core.csv'))
-# df_std_core.to_csv(os.path.join(results_folder, 'df_std_core.csv'))
-# df_lag_times_core.to_csv(os.path.join(results_folder, 'df_lag_times_core.csv'))
-
-## Get autocorrelation trends for each inside eddy class
-# for ii, eddy_class in enumerate(["Outside", "Periphery", "Core"]):
-#     ds_eddy = sample_eddy_class(ds, ii)
-#     time, df_corr, df_std = get_autocorr_trends(ds_eddy, variables, n_lags=100)
-#     df_lag_times = get_autocorr_times(time, df_corr)
-#     print(f"Autocorrelation times for eddy class {eddy_class}:")
-#     print(df_lag_times)
+df_corr_core.to_csv(os.path.join(results_folder, 'df_corr_core.csv'))
+df_std_core.to_csv(os.path.join(results_folder, 'df_std_core.csv'))
+df_lag_times_core.to_csv(os.path.join(results_folder, 'df_lag_times_core.csv'))
 
 ## Plot all variables 
 # fig, ax = plt.subplots(figsize=(10, 6))
