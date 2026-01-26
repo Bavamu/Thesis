@@ -96,12 +96,12 @@ variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_m
 # Real data
 load_folder = '/nethome/6281281/Thesis/Data/'
 ds_path = os.path.join(load_folder, 'ds_preprocessed_2020-01-01.nc')
-results_folder = '/nethome/6281281/Thesis/Results/DataExploration/LagTimes/2020_01_01/'
+results_folder = '/nethome/6281281/Thesis/Results/DataExploration/Autocorrelation/2020_01_01/'
 
 # Test data
 # load_folder = '/nethome/6281281/Thesis/Data/'
 # ds_path = os.path.join(load_folder, 'ds_test_ML_2020.zarr')
-# results_folder = '/nethome/6281281/Thesis/Results/DataExploration/LagTimes/Test/'
+# results_folder = '/nethome/6281281/Thesis/Results/DataExploration/Autocorrelation/Test/'
 
 #--------------------------------------------------------------------------------------
 ## Get autocorrelation times
