@@ -9,8 +9,6 @@ import os
 class trajectorySampler:
     def __init__(self, ds):
         self.ds = ds
-        self.class_minor = "" 
-        self.class_major = ""
 
     # Function to select trajectories that stay in eddy core, periphery, or outside for the entire simulation time.
     def get_inside_eddy_mask(self, ds, eddy_class, mode='all'):
@@ -146,6 +144,46 @@ class trajectorySampler:
         
         return self.counts.index.values.astype(int)
     
+    def equalize_class_eddy_vs_out(self, df_counts, thresh:float):
+        df_counts["eddy"] = df_counts["periphery"] + df_counts["core"]
+        #df_counts = df_counts.drop(columns=["periphery", "core"])
+
+        # We delete the trajectories with the highest number of outside observations and lowest number of eddy observations
+        # This way we minimize the number of trajectories removed to reach equal class representation
+        df_counts.sort_values(by=["outside", "eddy"], ascending=[False, True], inplace=True)
+
+        # Use cumulative sums to determine which trajectories to keep
+        df_difference = df_counts[["outside", "eddy"]].cumsum()
+
+        # Class counts when no trajectories are removed
+        N_out = df_difference["outside"].iloc[-1]
+        N_eddy = df_difference["eddy"].iloc[-1]
+
+        # Values in row i correspond to the number of observations that you get when deleting the first i trajectories
+        df_difference["eddy"] = N_eddy - df_difference["eddy"]
+        df_difference['outside'] = N_out - df_difference['outside']
+        df_difference["total"] = df_difference["outside"] + df_difference["eddy"]
+
+        # In df_difference, the rows correspond to the counts that you get after removing the trajectory indicated by
+        # the index of that row. Hence the trajectory indices to keep correspond to positions 1:end. 
+        # Row 0 corresponds to the actual counts that we end up with. 
+        indices = df_difference[df_difference["outside"] - df_difference["eddy"] <= thresh*df_difference["total"]].index
+        ind_to_keep = indices[1:]
+
+        # Class counts after equalization
+        N_out = df_difference["outside"].loc[indices[0]]
+        N_eddy = df_difference["eddy"].loc[indices[0]]
+        N_total = df_difference["total"].loc[indices[0]]
+
+        N_trajs_before = len(df_counts)
+        N_trajs_after = len(ind_to_keep)
+        print(f"Number of trajectories before equalization: {N_trajs_before}, after equalization: {N_trajs_after}")
+
+        print(f"Class ratios after equalization:\n outside: {N_out/N_total} , eddy: {N_eddy/N_total}")
+
+        return ind_to_keep.values.astype(int)
+
+    
     def get_ind_pure_out(self, ds, Ntraj):
         # Select trajectories that stay outside eddy for entire time
         outside_mask = self.get_inside_eddy_mask(ds, eddy_class=0, mode='all')
@@ -170,7 +208,7 @@ class trajectorySampler:
 
         return lowest_indices
     
-    def sample(self, thresh, max_remove_frac_per_pass):
+    def sample(self, thresh, classes = "all", **kwargs):
         # Get the subset of trajectories with at least one point inside eddy periphery or core
         core_mask = self.get_inside_eddy_mask(self.ds, eddy_class=2, mode='any')
         periphery_mask = self.get_inside_eddy_mask(self.ds, eddy_class=1, mode='any')
@@ -181,10 +219,13 @@ class trajectorySampler:
         df_counts = self.get_class_counts(ds_core_peri)
 
         # Equalize class representation between outside, periphery, and core classes
-        # Use an integer threshold for the maximum allowed difference in counts between classes
-        #ind_to_keep = self.equalize_class_repr(df_counts, thresh=120, max_remove_frac_per_pass=0.2)
-        # Use a fraction threshold for the maximum allowed difference in counts between classes
-        ind_to_keep = self.equalize_class_repr(df_counts, thresh=thresh, max_remove_frac_per_pass=max_remove_frac_per_pass)
+        if classes == "all":  
+            max_remove_frac_per_pass = kwargs.get('max_remove_frac_per_pass') 
+            if max_remove_frac_per_pass:
+                ind_to_keep = self.equalize_class_repr(df_counts, thresh=thresh, max_remove_frac_per_pass=max_remove_frac_per_pass)
+            else: raise ValueError("max_remove_frac_per_pass must be specified when classes='all'.")
+        elif classes == "eddy_vs_out":
+            ind_to_keep = self.equalize_class_eddy_vs_out(df_counts, thresh=thresh)
 
         return self.ds.sel(trajectory=ind_to_keep)
     
@@ -243,7 +284,7 @@ xarr = xr.open_mfdataset(file_path)
 print_in_eddy_ratios(xarr)
 
 sampler = trajectorySampler(xarr)
-sampled_xarr = sampler.sample(thresh=0.1, max_remove_frac_per_pass=0.1)
+sampled_xarr = sampler.sample(thresh=0.01, classes="eddy_vs_out")
 save_folder = '/nethome/6281281/Thesis/Data'
 save_path = os.path.join(save_folder, 'ds_preprocessed_2020-01-01.nc')
 sampled_xarr.to_netcdf(save_path, mode='w')
