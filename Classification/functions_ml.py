@@ -210,7 +210,7 @@ class saver:
         os.makedirs(self.folder_path, exist_ok=True)
         joblib.dump(model, f"{self.folder_path}model.joblib")
 
-    def save_hp_tuning_info_to_txt(self, study, train_test_ratio, accuracy:float=None,  cv_folds:int=None):
+    def save_hp_tuning_info_to_txt(self, study, train_test_ratio, accuracy:float=None,  cv_folds:int=None, random_state:int=None):
         with open(f"{self.folder_path}hp_tuning_info.txt", "w") as f:
             f.write("Hyperparameter Tuning Information\n")
             f.write(f'\t N trials: {len(study.trials)}\n')
@@ -228,6 +228,8 @@ class saver:
 
             if cv_folds:
                 f.write(f"\n Cross-validation folds: {cv_folds}\n")
+            if random_state:
+                f.write(f"\n Random state: {random_state}\n")
     
     def save_hp_study(self, study):
         os.makedirs(self.folder_path, exist_ok=True)
