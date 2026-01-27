@@ -224,12 +224,15 @@ scaled_data = scaler.fit_transform(df[variables].values)
 
 pcas, explained_variance, cumulative_variance, loadings = perform_pca(scaled_data, variable_names=variables)
 
-# Scree plot
-fig, ax = plt.subplots(figsize=(8, 6))
-scree_plot(ax, explained_variance, cumulative_variance)
-fig.savefig(os.path.join(results_folder, 'PCA_scree_plot.png'), dpi=300)
+print(loadings[["PC1", "PC2", "PC3"]].sort_values("PC3", ascending=False))
 
-fig, ax = plt.subplots(figsize=(16, 16))
-# pca_arrow_plot(ax, variables, loadings, scale=3.5, label_offset=0.35)
-pca_arrow_plot(ax, variables, loadings)
-fig.savefig(os.path.join(results_folder, 'PCA_variable_arrow_plot.png'), dpi=300)
+## Scree plot
+# fig, ax = plt.subplots(figsize=(8, 6))
+# scree_plot(ax, explained_variance, cumulative_variance)
+# fig.savefig(os.path.join(results_folder, 'PCA_scree_plot.png'), dpi=300)
+
+## PCA arrow plot
+# fig, ax = plt.subplots(figsize=(16, 16))
+# # pca_arrow_plot(ax, variables, loadings, scale=3.5, label_offset=0.35)
+# pca_arrow_plot(ax, variables, loadings)
+# fig.savefig(os.path.join(results_folder, 'PCA_variable_arrow_plot.png'), dpi=300)
