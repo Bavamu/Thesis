@@ -210,6 +210,15 @@ class saver:
         os.makedirs(self.folder_path, exist_ok=True)
         joblib.dump(model, f"{self.folder_path}model.joblib")
 
+    def save_hp(self, params:dict, accuracy:float=None):
+        os.makedirs(self.folder_path, exist_ok=True)
+        with open(f"{self.folder_path}hyperparameters.txt", "w") as f:
+            for key, value in params.items():
+                f.write(f"{key}: {value}\n")
+
+            if accuracy:
+                f.write(f"\n Accuracy on test data: {accuracy}\n")
+
     def save_hp_tuning_info_to_txt(self, study, train_test_ratio, accuracy:float=None,  cv_folds:int=None, random_state:int=None):
         with open(f"{self.folder_path}hp_tuning_info.txt", "w") as f:
             f.write("Hyperparameter Tuning Information\n")
