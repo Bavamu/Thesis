@@ -2,6 +2,7 @@
 # Note: for .zarr files you need to use the ParcelsShared environment 
 # and for .parquet files you need to use the ml_py312 environment.
 
+import joblib
 import numpy as np
 import pandas as pd
 import xarray as xr
@@ -39,13 +40,18 @@ def rename(data_folder, file_name, names:dict):
     else:
         raise ValueError("Unsupported file format. Please provide a .zarr, .nc, or .parquet file.")
 
+#def rename_model_features():
 
 rename_dict = {"dia_Fe": "Fe_big",
                "dia_Fe2": "dia_Fe"}
 
+#-------------------------------------------------------------------------------------------------------
+## Change variable names in data. 
+#-------------------------------------------------------------------------------------------------------
+
 # # Change variable name in traj test data. 
-data_folder = '/nethome/6281281/Thesis/Data/'
-file_name = 'traj_test_2020-01-01.zarr'
+# data_folder = '/nethome/6281281/Thesis/Data/'
+# file_name = 'traj_test_2020-01-01.zarr'
 
 # Change variable name in traj test data. 
 # data_folder = '/nethome/6281281/Thesis/Data/'
@@ -63,10 +69,23 @@ file_name = 'traj_test_2020-01-01.zarr'
 # data_folder = '/storage/shared/oceanparcels/output_data/data_Arjen/'
 # file_name = 'particles_2020-01-01.zarr'
 
-rename(data_folder, file_name, rename_dict)
+#rename(data_folder, file_name, rename_dict)
 
 # test = pd.read_parquet(os.path.join(data_folder, file_name))
 # print(test.columns)
 
 # test = xr.open_dataset(os.path.join(data_folder, file_name))
 # print(test.data_vars) 
+
+#-------------------------------------------------------------------------------------------------------
+## Change variable names in model feature names. 
+#-------------------------------------------------------------------------------------------------------
+model_path = "/nethome/6281281/Thesis/Results/Classification/XGBoost/2026-01-15_14:43:00/"
+model = joblib.load(os.path.join(model_path, "model.joblib"))
+feature_names = model.get_booster().feature_names.copy()
+for ii, feature_name in enumerate(feature_names):
+    if feature_name in rename_dict.keys():
+        feature_names[ii] = rename_dict[feature_name]
+
+model.get_booster().feature_names = feature_names
+joblib.dump(model, os.path.join(model_path, "_model.joblib"))
