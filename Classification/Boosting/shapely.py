@@ -1,8 +1,9 @@
 #import numpy as np
 import matplotlib.pyplot as plt
 import xarray as xr
+import pandas as pd
 import os
-#import xgboost
+import xgboost
 import joblib
 
 import shap
@@ -11,55 +12,71 @@ import sys
 sys.path.insert(1, '/nethome/6281281/Thesis/Classification')
 from functions_ml import train_test_split, get_accuracy, get_accuracy_hyperparameter, grid_search, acc_hyperparameter_plot, saver
 sys.path.insert(2, '/nethome/6281281/Thesis/')
-from variable_plot_settings import plot_settings_variables
+#from functions import VariableLabelFormatter
 
-## Data preprocessing
-load_folder = '/nethome/6281281/Thesis/Data'
+variable_settings = pd.read_csv("variables.csv", sep=";").fillna("")
+variable_settings.set_index('variable_name', inplace=True)
 
-#variables = ['dudx_linear', 'dvdx_linear', 'dudy_linear','dvdy_linear', 'T', 'S', 'zoo2', 'zoo', 'alk', 'bfe', 'caco3', 'chl', 'dchl', 'dfe', 'dic', 'doc', 'dsi', 'fe', 'goc', 'gsi', 'nchl', 'nfe', 'nh4', 'no3', 'nppv', 'o2', 'par', 'ph', 'phy2', 'phyc', 'phy', 'po4', 'poc', 'sfe']
-variables = ['dudx_linear', 'dvdx_linear', 'dudy_linear','dvdy_linear']
-
-model_path = "/nethome/6281281/Thesis/Results/Classification/XGBoost/2026-01-01_16:32:58/"
+## Load model
+#------------------------------------------------------------------------------------------------------
+# Model trained on real data
+model_path = "/nethome/6281281/Thesis/Results/Classification/XGBoost/2026-01-15_14:43:00/"
 model = joblib.load(os.path.join(model_path, "model.joblib"))
 
+# Model trained on test data
+# model_path = "/nethome/6281281/Thesis/Results/Classification/XGBoost/2026-01-28_12:32:30_test/"
+# model = joblib.load(os.path.join(model_path, "model.joblib"))
+
+## Preprocessed Parquet data loading
+#------------------------------------------------------------------------------------------------------
 # Real data
-N_total = 339145920
-N_peri = 1575188
-N_core = 3794968
-df = xr.open_mfdataset(os.path.join(load_folder, 'particles_2019-01-01.zarr')).to_dask_dataframe().dropna(how='any')
+load_folder = '/nethome/6281281/Thesis/Data/'
+variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'Fe_big', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
+df = pd.read_parquet(os.path.join(load_folder, 'obs_preprocessed_2020-01-01.parquet'))
+train_test_ratio = (0.75, 0.25)
+X_train, X_val, Y_train, Y_val = train_test_split(df, train_test_ratio, variables)
+del df, X_train, Y_train
 
+# Test
+# load_folder = '/nethome/6281281/Thesis/Data/'
+# variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'Fe_big', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
+# df = pd.read_parquet(os.path.join(load_folder, 'obs_test_2020-01-01.parquet'))
+# train_test_ratio = (0.75, 0.25)
+# X_train, X_val, Y_train, Y_val = train_test_split(df, train_test_ratio, variables)
 
-# Test data
-# N_total = 4320
-# N_peri = 1237
-# N_core = 1464
-# df = xr.open_mfdataset(os.path.join(load_folder, 'ds_test_ML.zarr')).to_dask_dataframe().dropna(how='any')
-
-# Drop unwanted columns from df
-columns_to_drop = ['trajectory', 'obs']  # adjust as needed
-df = df.drop(columns=[col for col in columns_to_drop if col in df.columns]) 
-X_train, X_test, Y_train, Y_test = train_test_split(df, variables, (0.75, 0.25), n_peri=N_peri, n_core=N_core, N=N_total) 
-X_test, Y_test = X_test.compute(), Y_test.compute()
-del df 
+#------------------------------------------------------------------------------------------------------
 
 #X_br = shap.utils.sample(X_test[variables], 100) # Background distribution
 
+## Gives error
 explainer = shap.TreeExplainer(model)
-shap_values = explainer(X_test[variables]) # Shape: (n_samples, n_variables, n_classes (3))
+shap_values = explainer(X_val[variables]) # Shape: (n_samples, n_variables, n_classes (3))
 
-# Get shap values directly from xgboost model
+#shap_values = explainer(X_train[variables])
+
+## Get shap values directly from xgboost model (doesn't work with sklearn wrapper)
 # n_jobs = int(os.environ.get("SLURM_CPUS_PER_TASK", 1))
-# shap_values = model.predict(X_test[variables], pred_contribs=True, n_jobs=n_jobs)
+# shap_values = model.predict(X_val[variables], pred_contribs=True, n_jobs=n_jobs)
 
-var_symbols = [plot_settings_variables[var].get_symbol() for var in variables]
+var_symbols = []
+for ii, var in enumerate(variables):
+    symbol = "${}$".format(variable_settings.loc[var, 'symbol'])
+    match symbol:
+        case "$$": var_symbols.append(var)
+        case _: var_symbols.append(symbol)
+
 shap_values.feature_names = var_symbols
 
+# Save shap_values to model_path
+joblib.dump(shap_values, os.path.join(model_path, "shap_values.joblib"))
+
+
 # Separate plots for each class
-for cl in range(3):
-    fig, ax = plt.subplots(figsize=(8, 6))
-    shap.plots.beeswarm(shap_values[:, :, cl], ax=ax, plot_size=None)
-    fig.tight_layout()
-    fig.savefig(f"{model_path}shapely_inside_eddy={cl}.jpg", dpi=300)
+# for cl in range(3):
+#     fig, ax = plt.subplots(figsize=(8, 6))
+#     shap.plots.beeswarm(shap_values[:, :, cl], ax=ax, plot_size=None)
+#     fig.tight_layout()
+#     fig.savefig(f"{model_path}shapely_inside_eddy={cl}.jpg", dpi=300)
 # fig, ax = plt.subplots(figsize=(8, 6))
 # shap.plots.beeswarm(shap_values[:, :, 1], ax=ax, plot_size=None)  # For class 1
 # fig.tight_layout()
