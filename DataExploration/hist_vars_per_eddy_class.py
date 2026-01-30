@@ -38,6 +38,41 @@ def hist_var(ax, df, var, nbins: int=None):
     ax.set_title(f"Histogram of {formatter.Desc}")
     ax.legend()
 
+def hist_time(ax, df, nbins: int=30):
+    eddy_classes = {2:"Core", 1:"Periphery", 0:"Outside"}
+    colors = {
+        2: "#FD0000",       # orange
+        1: "#00F300",  # green
+        0: "#0044FF"     # blue
+    }
+
+    for eddy_class in eddy_classes.keys():
+        data = df[df['inside_eddy']==eddy_class]['time'].dropna()
+
+        ax.hist(data, bins=nbins, alpha=0.4, label=eddy_classes[eddy_class], color=colors[eddy_class], edgecolor="none", density=True)
+    
+    ax.tick_params(axis='x', rotation=45)
+    ax.set_xlabel("Time")
+    ax.set_title("Histogram of Time")
+    ax.legend()
+
+def hist_lon_lat(ax, df, coord, nbins: int=30):
+    eddy_classes = {2:"Core", 1:"Periphery", 0:"Outside"}
+    colors = {
+        2: "#FD0000",       # orange
+        1: "#00F300",  # green
+        0: "#0044FF"     # blue
+    }
+
+    for eddy_class in eddy_classes.keys():
+        data = df[df['inside_eddy']==eddy_class][coord].dropna()
+
+        ax.hist(data, bins=nbins, alpha=0.4, label=eddy_classes[eddy_class], color=colors[eddy_class], edgecolor="none", density=True)
+    
+    ax.set_xlabel(coord.capitalize())
+    ax.set_title(f"Histogram of {coord.capitalize()}")
+    ax.legend()
+
 # Real data
 load_folder = '/nethome/6281281/Thesis/Data/'
 variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'dia_Fe', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe2','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
@@ -53,12 +88,14 @@ results_folder = '/nethome/6281281/Thesis/Results/DataExploration/obs_preprocess
 # results_folder = '/nethome/6281281/Thesis/Results/DataExploration/Test/'
 
 #----------------------------------------------------------------------------------------------
+# Histograms for specific variable
+#----------------------------------------------------------------------------------------------
 #plt.style.use('ggplot')
 
-var = 'PP'
+# var = 'alka'
 
-fig, ax = plt.subplots()
-hist_var(ax, df, var, nbins=10)
+# fig, ax = plt.subplots()
+# hist_var(ax, df, var, nbins=10)
 
 ## Specific x-limits
 
@@ -69,8 +106,21 @@ hist_var(ax, df, var, nbins=10)
 #ax.set_xlim(35, 35.11)
 
 # Primary Production (ALSO SET BINS TO 10)
-ax.set_xlim(0, 0.10)
+#ax.set_xlim(0, 0.10)
 
-fig.savefig(os.path.join(results_folder, f'hist_{var}.png'), dpi=300)
+#fig.savefig(os.path.join(results_folder, f'hist_{var}.png'), dpi=300)
 
+#----------------------------------------------------------------------------------------------
+# Histograms of time, lon, lat
+#----------------------------------------------------------------------------------------------
+fig, ax = plt.subplots(figsize=(10, 8))
+hist_time(ax, df, nbins=30)
+fig.savefig(os.path.join(results_folder, f'hist_time.png'), dpi=300)
 
+fig, ax = plt.subplots(figsize=(10, 8))
+hist_lon_lat(ax, df, 'lon', nbins=30)
+fig.savefig(os.path.join(results_folder, f'hist_lon.png'), dpi=300)
+
+fig, ax = plt.subplots(figsize=(10, 8))
+hist_lon_lat(ax, df, 'lat', nbins=30)
+fig.savefig(os.path.join(results_folder, f'hist_lat.png'), dpi=300)
