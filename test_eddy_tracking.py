@@ -1,5 +1,6 @@
 import matplotlib.pyplot as plt
 from matplotlib.pyplot import cm
+import matplotlib.tri as tri
 import numpy as np
 import xarray as xr
 import pandas as pd
@@ -10,18 +11,26 @@ import os
 
 from scipy.spatial import ConvexHull
 
-from functions import get_lon_lat_inside_eddy, select_traj_time, select_traj_time_depth_range, sample_traj, get_traj_min_max_lon_lat, setup_map, plot_traj_colored_by_inside_eddy, plot_traj_colored_by_variable
+from functions import get_traj_min_max_lon_lat, plot_eddy_convex_hull, plot_traj_colored_by_inside_eddy, select_traj_time_depth_range, setup_map, plot_traj_colored_by_variable
+from functions import VariableLabelFormatter as vlf
 
 proj = ccrs.PlateCarree()
 variable_settings = pd.read_csv("variables.csv", sep=";").fillna("")
 variable_settings.set_index('variable_name', inplace=True)
 
 # ds should only contain one obs (time)
-def plot_contour(ax, ds, variable_name, contour_value, mode:str, color):
+def plot_contour(ax, ds, variable_name, contour_value, mode:str, color, **kwargs):
     if mode == "increasing":
         mask = ds[variable_name] <= contour_value
     elif mode == "decreasing":
         mask = ds[variable_name] >= contour_value
+    elif mode == "equal":
+        mask = ds[variable_name] == contour_value
+    else:
+        raise ValueError("Mode must be 'increasing', 'decreasing', or 'equal'")
+    
+    if mask.ndim == 2:
+        mask = mask[:, 0] # Reduce to (Ntraj,
 
     lon = ds['lon'].isel(trajectory=mask).values 
     lat = ds['lat'].isel(trajectory=mask).values
@@ -34,20 +43,74 @@ def plot_contour(ax, ds, variable_name, contour_value, mode:str, color):
     # CLOSE the contour manually
     hull_points_closed = np.vstack([hull_points, hull_points[0]])
 
-    ax.plot(hull_points_closed[:, 0], hull_points_closed[:, 1], color=color, lw=2, transform=ccrs.PlateCarree())
+    label = kwargs.get('label', None)
+
+    if label:
+        ax.plot(hull_points_closed[:, 0], hull_points_closed[:, 1], color=color, lw=2, transform=ccrs.PlateCarree(), label = label)
+    else:
+        ax.plot(hull_points_closed[:, 0], hull_points_closed[:, 1], color=color, lw=2, transform=ccrs.PlateCarree())
+    
+    #ax.text(hull_points_closed[0, 0], hull_points_closed[0, 1], f'{contour_value:.2f}', color=color, fontsize=10, transform=ccrs.PlateCarree())
                                 
-def plot_variable_contours(ax, ds, variable_name, levels:int, mode):
+# def plot_variable_contours(ax, ds, variable_name, levels:int, mode):
 
-    colors = iter(cm.hot(np.linspace(0, 1, levels-1)))
+#     colors = iter(cm.hot(np.linspace(0, 1, levels-1)))
 
-    if mode == "increasing":
-        countour_values = np.linspace(ds[variable_name].min().values, ds[variable_name].max().values, levels)[1:-1]  # exclude min and max
-        for c in countour_values:
-            plot_contour(ax, ds, variable_name, c, mode, next(colors))
-    elif mode == "decreasing":
-        countour_values = np.linspace(ds[variable_name].max().values, ds[variable_name].min().values, levels)[1:-1]  # exclude max and min
-        for c in countour_values:
-            plot_contour(ax, ds, variable_name, c, mode, next(colors))
+#     if mode == "increasing":
+#         countour_values = np.linspace(ds[variable_name].min().values, ds[variable_name].max().values, levels)[1:-1]  # exclude min and max
+#         for c in countour_values:
+#             plot_contour(ax, ds, variable_name, c, mode, next(colors))
+#     elif mode == "decreasing":
+#         countour_values = np.linspace(ds[variable_name].max().values, ds[variable_name].min().values, levels)[1:-1]  # exclude max and min
+#         for c in countour_values:
+#             plot_contour(ax, ds, variable_name, c, mode, next(colors))
+
+def interp_triangular(ds, variable, ngrid):
+    # Extract lon, lat, variable values from the dataset
+    lon = ds['lon'].values.flatten()
+    lat = ds['lat'].values.flatten()
+    values = ds[variable].values.flatten()
+    
+    # Create grid values first.
+    lon_grid = np.linspace(ds['lon'].min().values, ds['lon'].max().values, ngrid)
+    lat_grid = np.linspace(ds['lat'].min().values, ds['lat'].max().values, ngrid)
+
+    # Linearly interpolate the data (x, y) on a grid defined by (xi, yi).
+    triang = tri.Triangulation(lon, lat)
+    interpolator = tri.LinearTriInterpolator(triang, values)
+    lon_g, lat_g = np.meshgrid(lon_grid, lat_grid)
+    var_g = interpolator(lon_g, lat_g)
+
+    lon_g, lat_g = np.meshgrid(lon_grid, lat_grid)
+
+    return lon_g, lat_g, var_g
+
+def plot_variable_contours_grid(ax, ds, variable_name, variable_settings, levels:int, ngrid=100, filled = False):
+    lon_g, lat_g, var_g = interp_triangular(ds, variable_name, ngrid=ngrid)
+
+
+    cmap=vlf.get_cmap(variable_name, variable_settings)
+
+    if filled:
+        cntr = ax.contour(lon_g, lat_g, var_g, levels=levels, linewidths=0.5, colors="k",transform=ccrs.PlateCarree())
+        cntrf = ax.contourf(lon_g, lat_g, var_g, levels=levels, cmap=cmap, transform=ccrs.PlateCarree())
+    else: 
+        cntr = ax.contour(lon_g, lat_g, var_g, levels=levels, cmap=cmap, transform=ccrs.PlateCarree())
+        ax.clabel(cntr, inline=True, fontsize=8, fmt="%.2f")
+    return cntr
+
+def plot_variable_contours(ax, ds, variable_name, variable_settings, levels:int, filled = False):
+
+    lon, lat, values = ds['lon'].values.flatten(), ds['lat'].values.flatten(), ds[variable_name].values.flatten()
+    cmap=vlf.get_cmap(variable_name, variable_settings)
+
+    if filled:
+        ax.tricontour(lon, lat, values, levels=levels, linewidths=0.5, colors="k",transform=ccrs.PlateCarree())
+        cntr = ax.tricontourf(lon, lat, values, levels=levels, cmap=cmap, transform=ccrs.PlateCarree())
+    else: 
+        cntr = ax.tricontour(lon, lat, values, levels=levels, cmap=cmap, transform=ccrs.PlateCarree())
+        ax.clabel(cntr, inline=True, fontsize=8, fmt="%.2f")
+    return cntr
 
 
 #---------------------------------------------------------------------------------
@@ -61,63 +124,108 @@ def plot_variable_contours(ax, ds, variable_name, levels:int, mode):
 # xarr
 
 ## Data from 2020-01-01 simulation with BGC
-# load_folder = '/storage/shared/oceanparcels/output_data/data_Arjen/'
-# xarr = xr.open_mfdataset(os.path.join(load_folder, 'particles_2020-01-01.zarr'))
+load_folder = '/storage/shared/oceanparcels/output_data/data_Arjen/'
+xarr = xr.open_mfdataset(os.path.join(load_folder, 'particles_2020-01-01.zarr'))
 # xarr
 
 ## Data from preprocessed 2020-01-01 simulation
-load_folder = '/nethome/6281281/Thesis/Data/'
-xarr = xr.open_mfdataset(os.path.join(load_folder, 'traj_preprocessed_2020-01-01.nc'))
+# load_folder = '/nethome/6281281/Thesis/Data/'
+# xarr = xr.open_mfdataset(os.path.join(load_folder, 'traj_preprocessed_2020-01-01.nc'))
 # xarr
 
 #---------------------------------------------------------------------------------
 # Plotting
 #---------------------------------------------------------------------------------
 
-## Code to plot particle eddy classes at a specific time and depth range. 
-time = np.datetime64('2020-01-06T00:00:00.000000000')
+## Code to how the eddy classes of particles compare to contours of a variable at a specific time and depth range.
+## Left plot shows the particles with inside eddy classes and the variable contours. The right plot shows the  
+## reconstructed variable fields. 
+time = np.datetime64('2020-02-01T00:00:00.000000000')
 zmin, zmax = 200, 210 # depth range in meters
+#zmin, zmax = 400, 410 # depth range in meters
+var = 'PP' # variable name (abbreviation)
 
 ds = select_traj_time_depth_range(xarr, zrange=(zmin, zmax), time=time)
+print("Number of particles selected:", ds.dims['trajectory'])
 
-# extent = get_traj_min_max_lon_lat(ds)
+extent = [1.5, 4.5, 69, 70.5]
+#extent = [1.0, 5.0, 68.5, 70.5]
+levels = 10
+mask = (ds['lon'] >= extent[0]) & (ds['lon'] <= extent[1]) & (ds['lat'] >= extent[2]) & (ds['lat'] <= extent[3])
+ds = ds.isel(trajectory=mask.values[:, 0])
+
+
+fig, axs = plt.subplots(1, 2, subplot_kw={'projection': proj}, figsize=(12, 4))
+# Plot on the left: particles  coloured by variable
+setup_map(axs[0], extent=extent)
+plot_traj_colored_by_inside_eddy(axs[0], ds)
+#cntr = plot_variable_contours(ax, ds, variable_name=var, formatter=formatter, levels=5)
+cntr = plot_variable_contours_grid(axs[0], ds, variable_name=var, variable_settings=variable_settings, levels=levels)
+#axs[0].set_title(f'{formatter.Desc} of particles between {zmin} and {zmax} m at {str(time)[:10]}', fontsize=16)
+
+# Plot on the right: contours of variable
+setup_map(axs[1], extent=extent)
+#cntr = plot_variable_contours_grid(axs[1], ds, variable_name=var, variable_settings=variable_settings, levels=5, filled=True)
+cntr = plot_variable_contours(axs[1], ds, variable_name=var, variable_settings=variable_settings, levels=levels, filled=True)
+#axs[1].set_title(f'Contours of {formatter.Desc} between {zmin} and {zmax} m at {str(time)[:10]}', fontsize=16)
+
+#fig.suptitle(f'{formatter.Desc} of particles and contours between {zmin} and {zmax} m at {str(time)[:10]}', fontsize=18)
+fig.suptitle(f'${zmin} \\leq z < {zmax}$ m at {str(time)[:19]}, {vlf.get_desc(var, variable_settings)}', fontsize=16)
+
+fig.savefig(f'particles_eddy_classes_{str(time)[:10]}_{zmin}-{zmax}m_contours_{var}.png', dpi=300)
+
+#---------------------------------------------------------------------------------
+## Code to plot particle eddy classes at a specific time and depth range, together with the contours of a variable.
+# time = np.datetime64('2020-01-06T00:00:00.000000000')
+# zmin, zmax = 200, 210 # depth range in meters
+# var = 'conservative_temperature' # variable name (abbreviation)
+
+# extent = [1.5, 4.5, 69, 70.5]
+# ds = select_traj_time_depth_range(xarr, zrange=(zmin, zmax), time=time)
+# mask = (ds['lon'] >= extent[0]) & (ds['lon'] <= extent[1]) & (ds['lat'] >= extent[2]) & (ds['lat'] <= extent[3])
+# ds = ds.isel(trajectory=mask.values[:, 0])
+
+# #extent = get_traj_min_max_lon_lat(ds)
 
 # fig, ax = plt.subplots(subplot_kw={'projection': proj}, figsize=(10, 8))
 # setup_map(ax, extent=extent)
 
 # plot_traj_colored_by_inside_eddy(ax, ds)
+# #cntr = plot_variable_contours(ax, ds, variable_name=var, formatter=formatter, levels=5)
+# cntr = plot_variable_contours_grid(ax, ds, variable_name=var, variable_settings=variable_settings, levels=5)
 
 # ax.legend(loc='upper right', fontsize=12)
 
-# ax.set_title(f'Particles between {zmin} and {zmax} m at {str(time)[:10]} that are in eddy', fontsize=16)
+# ax.set_title(f'Particles ${zmin} \\leq z < {zmax}$ m at {str(time)[:19]} with {formatter.desc} contours', fontsize=16)
 
-# fig.savefig('particles_eddy_classes_2020-01-06_200-300m.png', dpi=300)
+# fig.savefig(f'particles_eddy_classes_{str(time)[:10]}_{zmin}-{zmax}m_contours_{var}.png', dpi=300)
 
+#---------------------------------------------------------------------------------
 ## Test contours of variable
 # Create a grid of x and y values between -2 and 2
-x = np.arange(-2, 2, .2)
-y = np.arange(-2, 2, .2)
-X, Y = np.meshgrid(x, y)
+# x = np.arange(-2, 2, .2)
+# y = np.arange(-2, 2, .2)
+# X, Y = np.meshgrid(x, y)
 
-Z = 8 - X**2 - Y**2
+# Z = 8 - X**2 - Y**2
 
-# Create a mock xarray.Dataset similar to ds, but with Z as a variable
-n_traj = X.size
-ds_test = xr.Dataset(
-    {
-        "Z": (["trajectory"], Z.flatten()),
-        "lon": (["trajectory"], X.flatten()),
-        "lat": (["trajectory"], Y.flatten()),
-        "z": (["trajectory"], np.full(n_traj, (zmin + zmax) / 2)),
-        "obs": (["trajectory"], np.zeros(n_traj, dtype=int)),
-    },
-    coords={
-        "trajectory": np.arange(n_traj),
-    }
-)
+# # Create a mock xarray.Dataset similar to ds, but with Z as a variable
+# n_traj = X.size
+# ds_test = xr.Dataset(
+#     {
+#         "Z": (["trajectory"], Z.flatten()),
+#         "lon": (["trajectory"], X.flatten()),
+#         "lat": (["trajectory"], Y.flatten()),
+#         "z": (["trajectory"], np.full(n_traj, (np.min(Z) + np.max(Z)) / 2)),
+#         "obs": (["trajectory"], np.zeros(n_traj, dtype=int)),
+#     },
+#     coords={
+#         "trajectory": np.arange(n_traj),
+#     }
+# )
 
-fig, ax = plt.subplots(subplot_kw={'projection': proj}, figsize=(10, 8))
-setup_map(ax, extent=[-2.5, 2.5, -2.5, 2.5])
-plot_traj_colored_by_variable(ax, ds_test, var_name='Z', cmap=cm.autumn_r, norm=None)
-plot_variable_contours(ax, ds_test, variable_name='Z', levels=5, mode='decreasing')
-fig.savefig('test_variable_contour_points.png', dpi=300)
+# fig, ax = plt.subplots(subplot_kw={'projection': proj}, figsize=(10, 8))
+# setup_map(ax, extent=[-2.5, 2.5, -2.5, 2.5])
+# plot_traj_colored_by_variable(ax, ds_test, var_name='Z', cmap=cm.autumn_r, norm=None)
+# plot_variable_contours(ax, ds_test, variable_name='Z', variable_settings=variable_settings, levels=5)
+# fig.savefig('test_variable_contour_points.png', dpi=300)

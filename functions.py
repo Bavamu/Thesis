@@ -17,7 +17,8 @@ np.random.seed(42)  # For reproducibility
 
 # Function to select data at a specific time or within a time range
 def select_traj_time(ds, time):
-    time_values = ds.isel(trajectory=0).time.values
+    time_values = ds.isel(trajectory=5).time.values
+    
     if isinstance(time, np.datetime64):
         time_mask = (time_values == time)
     elif isinstance(time, tuple):
@@ -86,7 +87,6 @@ def get_eddy_center(ds_traj):
 #---------------------------------------------------------------------------
 
 ## Functions for plotting trajectory data 
-
 def plot_eddy_convex_hull(ax, ds_traj):
     def get_convex_hull(ds, inside_eddy):
         lon_inside, lat_inside = get_lon_lat_inside_eddy(ds, inside_eddy)
@@ -108,9 +108,15 @@ def plot_eddy_convex_hull(ax, ds_traj):
 
 
 def plot_traj_colored_by_inside_eddy(ax, ds):
-    for ii, ins_eddy in enumerate(["Outside", "Periphery", "Core"]):
+    labels = {0: "Outside", 1: "Periphery", 2: "Core"}
+    colors = {0: "dodgerblue", 1: "green", 2: "red"}
+    for ii in [0, 1, 2]:
         lon, lat = get_lon_lat_inside_eddy(ds, ii)
-        ax.scatter(lon, lat, s=5, label=ins_eddy, transform=ccrs.PlateCarree())
+        ax.scatter(lon, lat, s=5, alpha=0.5, label=labels[ii], color=colors[ii], transform=ccrs.PlateCarree())
+
+def plot_traj_colored_by_variable(ax, ds, var_name, cmap, norm):
+    sc = ax.scatter(ds['lon'].values, ds['lat'].values, c=ds[var_name].values, s=5, cmap=cmap, norm=norm, alpha=0.7, transform=ccrs.PlateCarree())
+    return sc
 
 
 
@@ -181,43 +187,88 @@ def select_volume_fields(ds:xr.Dataset, bounds):
 #%% Functions for plotting
 
 #---------------------------------------------------------------------------
-
 class VariableLabelFormatter:
-    def __init__(self, var_table, var_name):
-        self.desc = var_table.loc[var_name, 'description']
-        self.Desc = self.capitalize_first(self.desc)
-        self.symbol = var_table.loc[var_name, 'symbol']
-        self.unit = var_table.loc[var_name, 'unit']
+    @classmethod
+    def get_desc(cls, var, var_table):
+        return var_table.loc[var, 'description']
+    
+    @classmethod
+    def get_Desc(cls, var, var_table):
+        desc = cls.get_desc(var, var_table)
+        if not desc:
+            return desc
+        return desc[0].upper() + desc[1:]
+    
+    @classmethod
+    def get_symbol(cls, var, var_table):
+        return f"${var_table.loc[var, 'symbol']}$"
+    
+    @classmethod
+    def get_unit(cls, var, var_table):
+        unit = var_table.loc[var, 'unit']
+        substrings = unit.split()
+        unit_formatted =  '\\,'.join([f"{s}" for s in substrings])
+        return f"\\mathrm{{[{unit_formatted}]}}"
 
-        self.cmap = var_table.loc[var_name, 'colormap']
+    @classmethod
+    def get_label(cls, var, var_table):
+        desc = cls.get_desc(var, var_table)
+        Desc = cls.get_Desc(var, var_table)
+        symbol = var_table.loc[var, 'symbol']
+        unit = cls.get_unit(var, var_table)
 
-    def get_label(self):
-        if self.symbol == '':
-            label = f"{self.Desc} ${self.get_unit()}$"
+        if symbol == '':
+            label = f"{Desc} ${unit}$"
         else:
-            label = f"{self.Desc} ${self.symbol}\\,{self.get_unit()}$"
-        print(label)
+            label = f"{Desc} ${symbol}\\,{unit}$"
         return label
     
-    def get_symbol(self):
-        return f'${self.symbol}$'
-    
-    def get_unit(self):
-        substrings = self.unit.split()
-        unit =  '\\,'.join([f"{s}" for s in substrings])
-        return f"\\mathrm{{[{unit}]}}"
-    
-    def get_cmap(self):
-        if hasattr(ocm, self.cmap):
-            cmap = getattr(ocm, self.cmap)
+    @classmethod 
+    def get_cmap(cls, var, var_table):
+        cmap_name = var_table.loc[var, 'colormap']
+        if hasattr(ocm, cmap_name):
+            cmap = getattr(ocm, cmap_name)
         else:
-            cmap = plt.cm.get_cmap(self.cmap)
+            cmap = plt.cm.get_cmap(cmap_name)
         return cmap
+
+
+# class VariableLabelFormatter:
+#     def __init__(self, var_table, var_name):
+#         self.desc = var_table.loc[var_name, 'description']
+#         self.Desc = self.capitalize_first(self.desc)
+#         self.symbol = var_table.loc[var_name, 'symbol']
+#         self.unit = var_table.loc[var_name, 'unit']
+
+#         self.cmap = var_table.loc[var_name, 'colormap']
+
+#     def get_label(self):
+#         if self.symbol == '':
+#             label = f"{self.Desc} ${self.get_unit()}$"
+#         else:
+#             label = f"{self.Desc} ${self.symbol}\\,{self.get_unit()}$"
+#         print(label)
+#         return label
     
-    def capitalize_first(self, s):
-        if not s:
-            return s
-        return s[0].upper() + s[1:]
+#     def get_symbol(self):
+#         return f'${self.symbol}$'
+    
+#     def get_unit(self):
+#         substrings = self.unit.split()
+#         unit =  '\\,'.join([f"{s}" for s in substrings])
+#         return f"\\mathrm{{[{unit}]}}"
+    
+#     def get_cmap(self):
+#         if hasattr(ocm, self.cmap):
+#             cmap = getattr(ocm, self.cmap)
+#         else:
+#             cmap = plt.cm.get_cmap(self.cmap)
+#         return cmap
+    
+#     def capitalize_first(self, s):
+#         if not s:
+#             return s
+#         return s[0].upper() + s[1:]
 
 ## Functions for setting up maps with cartopy
 def setup_map(ax, extent=None, xlocs=None, ylocs=None):
