@@ -5,7 +5,7 @@ import os
 
 import sys
 sys.path.insert(1, '/nethome/6281281/Thesis/')
-from functions import VariableLabelFormatter
+from functions import VariableLabelFormatter as vlf
 
 variable_settings = pd.read_csv("/nethome/6281281/Thesis/variables.csv", sep=";").fillna("")
 variable_settings.set_index('variable_name', inplace=True)
@@ -31,11 +31,10 @@ def hist_var(ax, df, var, nbins: int=None):
 
         ax.hist(data, bins=nbins, range=(x_min, x_max), alpha=0.4, label=eddy_classes[eddy_class], color=colors[eddy_class], edgecolor="none", density=True)
     
-    formatter = VariableLabelFormatter(variable_settings, var)
-    ax.set_xlabel(formatter.get_label())
+    ax.set_xlabel(vlf.get_label(variable_settings, var))
     
     ax.legend() 
-    ax.set_title(f"Histogram of {formatter.Desc}")
+    ax.set_title(f"Histogram of {vlf.get_desc(variable_settings, var)}")
     ax.legend()
 
 def hist_time(ax, df, nbins: int=30):
@@ -111,7 +110,7 @@ results_folder = '/nethome/6281281/Thesis/Results/DataExploration/obs_preprocess
 #fig.savefig(os.path.join(results_folder, f'hist_{var}.png'), dpi=300)
 
 #----------------------------------------------------------------------------------------------
-# Histograms of time, lon, lat
+# Histograms of time, lon, lat, z
 #----------------------------------------------------------------------------------------------
 fig, ax = plt.subplots(figsize=(10, 8))
 hist_time(ax, df, nbins=30)
@@ -124,3 +123,7 @@ fig.savefig(os.path.join(results_folder, f'hist_lon.png'), dpi=300)
 fig, ax = plt.subplots(figsize=(10, 8))
 hist_lon_lat(ax, df, 'lat', nbins=30)
 fig.savefig(os.path.join(results_folder, f'hist_lat.png'), dpi=300)
+
+fig, ax = plt.subplots(figsize=(10, 8))
+hist_lon_lat(ax, df, 'z', nbins=30)
+fig.savefig(os.path.join(results_folder, f'hist_z.png'), dpi=300)
