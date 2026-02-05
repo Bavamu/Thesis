@@ -107,12 +107,14 @@ def plot_eddy_convex_hull(ax, ds_traj):
     ax.plot(hull_core[:, 0], hull_core[:, 1], 'r--', lw=2, transform=ccrs.PlateCarree(), label='Eddy Core')
 
 
-def plot_traj_colored_by_inside_eddy(ax, ds):
+def plot_traj_colored_by_inside_eddy(ax, ds, **kwargs):
     labels = {0: "Outside", 1: "Periphery", 2: "Core"}
     colors = {0: "dodgerblue", 1: "green", 2: "red"}
+    alpha = kwargs.get('alpha', 0.5)
+
     for ii in [0, 1, 2]:
         lon, lat = get_lon_lat_inside_eddy(ds, ii)
-        ax.scatter(lon, lat, s=5, alpha=0.5, label=labels[ii], color=colors[ii], transform=ccrs.PlateCarree())
+        ax.scatter(lon, lat, s=5, alpha=alpha, label=labels[ii], color=colors[ii], transform=ccrs.PlateCarree())
 
 def plot_traj_colored_by_variable(ax, ds, var_name, cmap, norm):
     sc = ax.scatter(ds['lon'].values, ds['lat'].values, c=ds[var_name].values, s=5, cmap=cmap, norm=norm, alpha=0.7, transform=ccrs.PlateCarree())
@@ -212,7 +214,6 @@ class VariableLabelFormatter:
 
     @classmethod
     def get_label(cls, var, var_table):
-        desc = cls.get_desc(var, var_table)
         Desc = cls.get_Desc(var, var_table)
         symbol = var_table.loc[var, 'symbol']
         unit = cls.get_unit(var, var_table)
@@ -271,15 +272,10 @@ class VariableLabelFormatter:
 #         return s[0].upper() + s[1:]
 
 ## Functions for setting up maps with cartopy
-def setup_map(ax, extent=None, xlocs=None, ylocs=None):
+def setup_map(ax, extent=None, xlocs=None, ylocs=None, **kwargs):
     if not extent:
         extent = [-5, 10.5, 67, 72.5]
-    # If extent is provided, expand it by 5% on each side
-    # else:
-    #     extent[0] -= 0.1
-    #     extent[1] += 0.1
-    #     extent[2] -= 0.1
-    #     extent[3] += 0.1
+
     ax.set_extent(extent, crs=ccrs.PlateCarree())
 
     # If xlocs, ylocs are not provided, let cartopy choose the locations 
@@ -289,8 +285,15 @@ def setup_map(ax, extent=None, xlocs=None, ylocs=None):
     else:
         gl = ax.gridlines(draw_labels=True, linestyle='--', alpha=0.7,
                           xlocs=xlocs, ylocs=ylocs)
-    gl.top_labels = False
-    gl.right_labels = False
+    hide_gl = kwargs.get('hide_gl', ['right', 'top'])
+    if 'bottom' in hide_gl:
+        gl.bottom_labels = False
+    if 'top' in hide_gl:
+        gl.top_labels = False
+    if 'right' in hide_gl:
+        gl.right_labels = False
+    if 'left' in hide_gl:
+        gl.left_labels = False
     gl.xlabel_style = {'size': 14, 'color': 'black'} 
     gl.ylabel_style = {'size': 14, 'color': 'black'}
 
