@@ -34,6 +34,7 @@ def var_depth_profile(ax, df, var, bin_width=10, plot_std=True):
         df_mean = df_class.groupby(['z_bin'])[var].mean().reset_index()
         df_std = df_class.groupby(['z_bin'])[var].std().reset_index()
 
+
         ax.plot(df_mean[var][::-1], -df_mean['z_bin'][::-1], label=class_name, color=colors[class_key])
         if plot_std:
             ax.fill_betweenx(
@@ -57,10 +58,10 @@ def var_depth_profile(ax, df, var, bin_width=10, plot_std=True):
 
 # Real data
 load_folder = '/nethome/6281281/Thesis/Data/'
-variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'dia_Fe', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe2','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
+variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'Fe_big', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
 df = pd.read_parquet(os.path.join(load_folder, 'obs_preprocessed_2020-01-01.parquet'))
 
-results_folder = '/nethome/6281281/Thesis/Results/DataExploration/obs_preprocessed_2020-01-01/'
+results_folder = '/nethome/6281281/Thesis/Results/DataExploration/obs_preprocessed_2020-01-01/variable_depth_profiles/'
 
 # Test
 # import xarray as xr
@@ -76,9 +77,17 @@ results_folder = '/nethome/6281281/Thesis/Results/DataExploration/obs_preprocess
 #----------------------------------------------------------------------------------------------
 # Depth profiles for specific variable
 #----------------------------------------------------------------------------------------------
-var = 'PP'
+# var = 'PP'
 
-fig, ax = plt.subplots(figsize=(10, 8))
-var_depth_profile(ax, df, var, bin_width=10, plot_std=False)
-fig.savefig(os.path.join(results_folder, f'depth_profile_{var}.png'), dpi=300)
+# fig, ax = plt.subplots(figsize=(10, 8))
+# var_depth_profile(ax, df, var, bin_width=10, plot_std=False)
+# fig.savefig(os.path.join(results_folder, f'depth_profile_{var}.png'), dpi=300)
 
+#----------------------------------------------------------------------------------------------
+# Depth profiles for all variables
+#----------------------------------------------------------------------------------------------
+
+for var in variables:
+    fig, ax = plt.subplots(figsize=(10, 8))
+    var_depth_profile(ax, df, var, bin_width=10, plot_std=False)
+    fig.savefig(os.path.join(results_folder, f'{var}_no_std.png'), dpi=300)
