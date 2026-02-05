@@ -25,10 +25,17 @@ In the optimize_hyperparameters function, the 'objective' in the param dictionar
 function used during training (here, 'multi:softprob' for multiclass classification). The "scoring" criterion 
 (used in cross_val_score as 'neg_log_loss') is the metric Optuna uses to evaluate and compare different hyperparameter sets 
 during optimization."""
-def optimize_hyperparameters(X_train, y_train, X_test, y_test, n_trials=50, cv_folds: int=None, random_state: int=42):
+def optimize_hyperparameters(X_train, y_train, X_test, y_test, **kwargs):
+
+    n_trials = kwargs.get('n_trials', 200)
+    cv_folds = kwargs.get('cv_folds', None)
+    random_state = kwargs.get('random_state', 42) 
+    n_jobs_boosting = kwargs.get('n_jobs_boosting', int(os.environ.get("SLURM_CPUS_PER_TASK", 1)))  # Use number of physical cores
+    n_jobs_trials = kwargs.get('n_jobs_trials', 1)  # Optuna trials in parallel
+    timeout = kwargs.get('timeout', 24*3600)  # in seconds
 
     if cv_folds:
-        cv = StratifiedKFold(n_splits=cv_folds, shuffle=True, random_state=42)
+        cv = StratifiedKFold(n_splits=cv_folds, shuffle=True, random_state=random_state)
     # Optuna Objective XGB
     def objective(trial):
         param = {
@@ -41,7 +48,7 @@ def optimize_hyperparameters(X_train, y_train, X_test, y_test, n_trials=50, cv_f
             'eta': trial.suggest_float('eta', 0.01, 0.1),
             'reg_lambda': trial.suggest_float("reg_lambda", 1, 20),
             "tree_method": "hist",  # use "gpu_hist" if available
-            "n_jobs": int(os.environ.get("SLURM_CPUS_PER_TASK", 1)),
+            "n_jobs": n_jobs_boosting,
             "random_state": random_state,
         }
 
@@ -63,7 +70,7 @@ def optimize_hyperparameters(X_train, y_train, X_test, y_test, n_trials=50, cv_f
     study = optuna.create_study(
         study_name='XGBoost_optimization', 
         direction='minimize')
-    study.optimize(objective, n_trials=n_trials, n_jobs=1, timeout=3600)
+    study.optimize(objective, n_trials=n_trials, n_jobs=n_jobs_trials, timeout=timeout)
 
     return study 
 
@@ -136,9 +143,18 @@ if __name__ == '__main__':
 
     cv_folds = 3
     n_trials = 200 # Default is 200
+    random_state = 42 
+    n_jobs_boosting = 4
+    n_jobs_trials = 8
+    timeout = 24*3600  # in seconds
 
-    random_state = 26 
-    study = optimize_hyperparameters(X_train[variables], Y_train, X_val[variables], Y_val, n_trials=n_trials, cv_folds=cv_folds, random_state=random_state)
+    study = optimize_hyperparameters(X_train[variables], Y_train, X_val[variables], Y_val, 
+                                     n_trials=n_trials, 
+                                     cv_folds=cv_folds, 
+                                     random_state=random_state, 
+                                     n_jobs_boosting=n_jobs_boosting, 
+                                     n_jobs_trials=n_jobs_trials,
+                                     timeout=timeout)
 
     # Optuna params
     # Note that this only includes hyperparameters over which Optuna iterated 
@@ -150,7 +166,6 @@ if __name__ == '__main__':
         'num_class': 3,
         'eval_metric': 'mlogloss',
         "tree_method": "hist",  # use "gpu_hist" if available
-        "n_jobs": int(os.environ.get("SLURM_CPUS_PER_TASK", 1)),
         "random_state": random_state,
     }
 
@@ -163,7 +178,7 @@ if __name__ == '__main__':
     accuracy = get_accuracy(final_model, X_val[variables], Y_val)
 
     Saver.save_model(final_model)
-    Saver.save_hp_tuning_info_to_txt(study, train_test_ratio=train_test_ratio, accuracy=accuracy, cv_folds=cv_folds, random_state=random_state)
+    Saver.save_hp_tuning_info_to_txt(study, train_test_ratio=train_test_ratio, accuracy=accuracy, cv_folds=cv_folds, random_state=random_state, timeout=timeout)
 
     plot_param_importances(study)
     plt.savefig(os.path.join(Saver.folder_path, 'optuna_param_importances.png'), dpi=300)
