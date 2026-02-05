@@ -28,7 +28,7 @@ during optimization."""
 def optimize_hyperparameters(X_train, y_train, X_test, y_test, **kwargs):
 
     n_trials = kwargs.get('n_trials', 200)
-    cv_folds = kwargs.get('cv_folds', None)
+    cv_folds = kwargs.get('cv_folds', 3)
     random_state = kwargs.get('random_state', 42) 
     n_jobs_boosting = kwargs.get('n_jobs_boosting', int(os.environ.get("SLURM_CPUS_PER_TASK", 1)))  # Use number of physical cores
     n_jobs_trials = kwargs.get('n_jobs_trials', 1)  # Optuna trials in parallel
