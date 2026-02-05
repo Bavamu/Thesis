@@ -9,3 +9,6 @@
 *.txt
 *.e
 *.o
+*.pyc
+*.joblib
+*.csv
