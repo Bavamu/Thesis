@@ -10,14 +10,15 @@ from functions import VariableLabelFormatter as vlf
 variable_settings = pd.read_csv("/nethome/6281281/Thesis/variables.csv", sep=";").fillna("")
 variable_settings.set_index('variable_name', inplace=True)
 
+colors = {2:"red", 1:"green", 0:"dodgerblue"}
+# colors = {
+#     2: "#FD0000",       # orange
+#     1: "#00F300",  # green
+#     0: "#0044FF"     # blue
+# }
+
 def hist_var(ax, df, var, nbins: int=None):
     eddy_classes = {2:"Core", 1:"Periphery", 0:"Outside"}
-    #colors = {2:"red", 1:"darkgreen", 0:"blue"}
-    colors = {
-        2: "#FD0000",       # orange
-        1: "#00F300",  # green
-        0: "#0044FF"     # blue
-    }
 
     for eddy_class in eddy_classes.keys():
         data = df[df['inside_eddy']==eddy_class][var].dropna()
@@ -40,11 +41,10 @@ def hist_var(ax, df, var, nbins: int=None):
 
 def hist_time(ax, df, nbins: int=30):
     eddy_classes = {2:"Core", 1:"Periphery", 0:"Outside"}
-    colors = {
-        2: "#FD0000",       # orange
-        1: "#00F300",  # green
-        0: "#0044FF"     # blue
-    }
+    time_min = df['time'].min()
+    time_max = df['time'].max()
+    ax.set_xlim(time_min, time_max) 
+
 
     for eddy_class in eddy_classes.keys():
         data = df[df['inside_eddy']==eddy_class]['time'].dropna()
@@ -58,11 +58,6 @@ def hist_time(ax, df, nbins: int=30):
 
 def hist_coord(ax, df, coord, nbins: int=30):
     eddy_classes = {2:"Core", 1:"Periphery", 0:"Outside"}
-    colors = {
-        2: "#FD0000",       # orange
-        1: "#00F300",  # green
-        0: "#0044FF"     # blue
-    }
 
     for eddy_class in eddy_classes.keys():
         data = df[df['inside_eddy']==eddy_class][coord].dropna()
@@ -75,10 +70,11 @@ def hist_coord(ax, df, coord, nbins: int=30):
 
 # Real data
 load_folder = '/nethome/6281281/Thesis/Data/'
+data_file = 'obs_preprocessed_noTime_2020-01-01' # Without extension! 
 variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'Fe_big', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
-df = pd.read_parquet(os.path.join(load_folder, 'obs_preprocessed_2020-01-01.parquet'))
+df = pd.read_parquet(os.path.join(load_folder, data_file + '.parquet'))
 
-results_folder = '/nethome/6281281/Thesis/Results/DataExploration/obs_preprocessed_2020-01-01/'
+results_folder = '/nethome/6281281/Thesis/Results/DataExploration/' + data_file + '/' 
 
 # Test
 # load_folder = '/nethome/6281281/Thesis/Data/'
@@ -96,10 +92,10 @@ var = 'alka'
 
 ## Specific selection criteria
 # Alkalinity
-df = df[(df['time'] >= '2020-01-01') & (df['time'] <= '2020-02-08')]
+# df = df[(df['time'] >= '2020-01-01') & (df['time'] <= '2020-02-08')]
 
-fig, ax = plt.subplots()
-hist_var(ax, df, var)
+# fig, ax = plt.subplots()
+# hist_var(ax, df, var)
 
 ## Specific x-limits
 
@@ -116,16 +112,16 @@ hist_var(ax, df, var)
 #ax.set_xlim(0, 0.10)
 
 # Alkalinity
-ax.set_xlim(2364, 2369.5)
+# ax.set_xlim(2364, 2369.5)
 
-fig.savefig(os.path.join(results_folder, f'hist_{var}_2020-01-01_to_2020-02-08.png'), dpi=300)
+# fig.savefig(os.path.join(results_folder, f'hist_{var}_2020-01-01_to_2020-02-08.png'), dpi=300)
 
 #----------------------------------------------------------------------------------------------
 # Histograms of time, lon, lat, z
 #----------------------------------------------------------------------------------------------
-# fig, ax = plt.subplots(figsize=(10, 8))
-# hist_time(ax, df, nbins=30)
-# fig.savefig(os.path.join(results_folder, f'hist_time.png'), dpi=300)
+fig, ax = plt.subplots(figsize=(10, 8))
+hist_time(ax, df, nbins=30)
+fig.savefig(os.path.join(results_folder, f'hist_time.png'), dpi=300)
 
 # fig, ax = plt.subplots(figsize=(10, 8))
 # hist_coord(ax, df, 'lon', nbins=30)

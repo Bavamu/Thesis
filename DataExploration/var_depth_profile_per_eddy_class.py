@@ -58,11 +58,11 @@ def var_depth_profile(ax, df, var, bin_width=10, plot_std=True):
 
 # Real data
 load_folder = '/nethome/6281281/Thesis/Data/'
+data_file = 'obs_preprocessed_noTime_2020-01-01' # Without extension! 
 variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'Fe_big', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
-df = pd.read_parquet(os.path.join(load_folder, 'obs_preprocessed_2020-01-01.parquet'))
+df = pd.read_parquet(os.path.join(load_folder, data_file + '.parquet'))
 
-results_folder = '/nethome/6281281/Thesis/Results/DataExploration/obs_preprocessed_2020-01-01/variable_depth_profiles/'
-
+results_folder = '/nethome/6281281/Thesis/Results/DataExploration/' + data_file + '/' 
 # Test
 # import xarray as xr
 # from functions import sample_traj
