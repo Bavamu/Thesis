@@ -14,7 +14,7 @@ if __name__ == '__main__':
     file_path = os.path.join(load_folder, file_name)
 
     #variables = ['dudx_linear', 'dvdx_linear', 'dudy_linear','dvdy_linear']
-    variables = variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'dia_Fe', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe2','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
+    variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'Fe_big', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
     N_total = 339145920
     N_peri = 4413926
     N_core = 6460810
@@ -26,7 +26,7 @@ if __name__ == '__main__':
     data = data.compute()
 
     save_folder = '/nethome/6281281/Thesis/Data/'
-    data.to_parquet(save_folder + 'preprocessed_2020-01-01.parquet')
+    data.to_parquet(save_folder + 'obs_preprocessed_noTime_2020-01-01.parquet')
     
     #------------------------------------------------------------------------------------------------------
     # Test data
