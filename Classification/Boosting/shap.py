@@ -11,10 +11,10 @@ import shap
 import sys
 sys.path.insert(1, '/nethome/6281281/Thesis/Classification')
 from functions_ml import train_test_split, get_accuracy, get_accuracy_hyperparameter, grid_search, acc_hyperparameter_plot, saver
-sys.path.insert(2, '/nethome/6281281/Thesis/')
+#sys.path.insert(2, '/nethome/6281281/Thesis/')
 #from functions import VariableLabelFormatter
 
-variable_settings = pd.read_csv("variables.csv", sep=";").fillna("")
+variable_settings = pd.read_csv("/nethome/6281281/Thesis/variables.csv", sep=";").fillna("")
 variable_settings.set_index('variable_name', inplace=True)
 
 ## Load model
