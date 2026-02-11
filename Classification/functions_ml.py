@@ -196,10 +196,46 @@ def load_preprocessed_data(folder_path:str):
 #------------------------------------------------------------------------------------------------------
 ## Functions for model training, hyperparameter tuning and validation
 
-    # Note on parallelism:
-    # n_jobs in GridSearchCV: Number of parameter settings (i.e., grid search splits) to run in parallel.
-    # n_jobs in RandomForestClassifier: Number of trees in the forest to train in parallel for each fit.
-    # It’s usually best to set n_jobs for only one of them (typically GridSearchCV) and leave the other at its default (1 or None).
+class TemporalStratifiedKFold:
+    def __init__(self, n_splits, block_size, random_state=42):
+        self.n_splits = n_splits
+        self.random_state = random_state
+
+        # Stratified k-fold splitter used to split the time blocks. 
+        #self.skf = StratifiedKFold(n_splits=self.n_splits, shuffle=True, random_state=self.random_state)
+
+        self.block_size = block_size # Block size in obs 
+
+        # Check whether input block size results in an integer number of time blocks. 
+        if 480 % self.block_size != 0:
+            raise ValueError(f"Block size {self.block_size} does not result in an integer number of time blocks for 480 obs per trajectory.")
+        
+        self.n_blocks = 480 // self.block_size
+        self.block_indices = np.arange(0, 481, self.block_size) # Block indices in obs
+
+        self.skf_blocks = [StratifiedKFold(n_splits=self.n_splits, shuffle=True, random_state=self.random_state) for _ in range(self.n_blocks)]
+        
+    def split(self, X, y):
+        for split in range(self.n_splits):
+            train_indices = []
+            test_indices = []
+            for block_index in range(self.n_blocks):
+                train_block_indices, test_block_indices = self.split_block(block_index, X, y)
+                train_indices.extend(train_block_indices)
+                test_indices.extend(test_block_indices)
+            yield train_indices, test_indices
+
+    def split_block(self, block_index, X, y):
+        start = self.block_indices[block_index]
+        end = self.block_indices[block_index + 1]
+        X_block = X[start:end]
+        y_block = y[start:end]
+
+        for train_index, test_index in self.skf_blocks[block_index].split(X_block, y_block):
+            yield train_index, test_index
+    
+    def get_n_splits(self, X, y=None, groups=None):
+        return self.n_splits
 
 class saver:
     def __init__(self, base_folder, model_type):
