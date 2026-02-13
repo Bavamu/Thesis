@@ -1,3 +1,4 @@
+from tracemalloc import start
 import dask.dataframe as dd
 import pandas as pd
 import xarray as xr
@@ -196,6 +197,118 @@ def load_preprocessed_data(folder_path:str):
 #------------------------------------------------------------------------------------------------------
 ## Functions for model training, hyperparameter tuning and validation
 
+# class timeBlock():
+#     def __init__(self, X:pd.DataFrame, y:pd.DataFrame, n_splits:int):
+#         self.obs_val = np.unique(X["obs"])
+#         self.n_obs = len(self.obs_val)
+#         #self.obs_split = np.random.permutation(self.obs_val)
+
+#         self.n_splits = n_splits
+#         self.n_samples_per_obs = len(X) // len(self.obs_val) # Assuming equal number of samples per obs
+#         self.split_size = self.n_samples_per_obs // self.n_splits
+
+#         self.index_table = self.get_index_table(X, y)
+        
+        
+#         print("")
+
+#     def get_index_table(self, X:pd.DataFrame, y: pd.DataFrame):
+#         table = np.zeros((self.n_obs, self.n_samples_per_obs//3, 3), dtype=int)
+#         for cl in range(3):
+#             df_class = X[y == cl]
+#             for i, obs in enumerate(self.obs_val):
+#                 table[i, :, cl] = df_class[df_class['obs'] == obs].index.values
+
+#         return table
+
+#     def get_split_indices(self):
+#         split_size = self.split_size // 3
+#         n_samples = self.n_samples_per_obs//3 
+
+#         i = 0
+#         while i < self.n_splits:
+#             start = i * split_size
+#             stop = start + split_size
+
+#             if stop < n_samples:
+#                 test_indices = self.index_table[:, start:stop].flatten()
+#                 train_indices = np.concatenate((self.index_table[:, :start].flatten(), self.index_table[:, stop:].flatten()))
+#             else:
+#                 test_indices = self.index_table[:, start:].flatten()
+#                 train_indices = self.index_table[:, :start].flatten()
+            
+#             yield train_indices, test_indices
+#             i += 1
+
+
+# class TemporalStratifiedKFold:
+#     def __init__(self, n_splits, block_size, random_state=42): 
+#         self.n_splits = n_splits
+#         self.random_state = random_state
+#         self.block_size = block_size # Block size in obs
+
+#         #n_obs = 481 # Number of observations per trajectory
+
+#         # Check whether input block size results in an integer number of time blocks. 
+#         # rest = n_obs % self.block_size
+#         # if rest != 0:
+#         #     print(f"Block size {self.block_size} does not result in an integer number of time blocks for 481 obs per trajectory. \n \
+#         #           {rest} observations are dropped.")
+
+#         # self.n_blocks = n_blocks
+#         # block_size = n_obs // self.n_blocks
+#         # self.block_boundaries = np.arange(0, 481, block_size)#.reshape((n_blocks, block_size)) # Block indices in obs
+
+#         # self.split_size = block_size // self.n_splits
+
+    
+
+#         # ## Observations in each fold should be random. Shuffle indices per time-block. 
+#         # # Generate permutation indices for each row
+#         # permutation_indices = np.array([np.random.permutation(self.block_size) for _ in range(n_blocks)], dtype=int)
+        
+#         # # Shuffle all rows based on the permutation indices
+#         # self.block_indices = self.block_indices[np.arange(0, n_blocks, 1, dtype=int)[:, np.newaxis], 
+#         #                         permutation_indices]
+        
+#     def create_time_blocks(self, X, y):
+#         obs = np.unique(X["obs"].values)
+#         # self.n_blocks = n_blocks
+#         # block_size = len(obs) // self.n_blocks
+#         block_boundaries = np.arange(0, len(obs) + self.block_size, self.block_size)
+#         n_blocks = len(block_boundaries) - 1
+
+#         time_blocks = []
+#         for b in range(n_blocks):
+#             start = block_boundaries[b]
+#             stop = block_boundaries[b + 1] 
+
+#             mask = (X["obs"] >= start) & (X["obs"] < stop)
+#             X_bl = X.loc[mask]
+#             y_bl = y.loc[mask]
+#             time_blocks.append(timeBlock(X_bl, y_bl, self.n_splits))
+
+#         self.time_blocks = time_blocks
+
+#     def split(self, X, y):
+#         self.create_time_blocks(X, y)
+
+#         for _ in range(self.n_splits):
+#             train_ind, test_ind = [], []
+#             for block in self.time_blocks:
+#                 train_indices, test_indices = block.get_split_indices()
+#                 train_ind.append(train_indices)
+#                 test_ind.append(test_indices)
+
+#             train_indices = np.column_stack(train_ind)
+#             test_indices = np.column_stack(test_ind)
+
+#             np.random.shuffle(train_indices)
+#             np.random.shuffle(test_indices)
+
+#             yield train_indices, test_indices
+    
+
 class TemporalStratifiedKFold:
     def __init__(self, n_splits, block_size, random_state=42):
         self.n_splits = n_splits
@@ -205,34 +318,65 @@ class TemporalStratifiedKFold:
         #self.skf = StratifiedKFold(n_splits=self.n_splits, shuffle=True, random_state=self.random_state)
 
         self.block_size = block_size # Block size in obs 
+        n_obs = 4
 
         # Check whether input block size results in an integer number of time blocks. 
-        if 480 % self.block_size != 0:
-            raise ValueError(f"Block size {self.block_size} does not result in an integer number of time blocks for 480 obs per trajectory.")
+        if n_obs % self.block_size != 0:
+            print(f"Block size {self.block_size} does not result in an integer number of time blocks for {n_obs} obs per trajectory.")
         
-        self.n_blocks = 480 // self.block_size
-        self.block_indices = np.arange(0, 481, self.block_size) # Block indices in obs
+        self.n_blocks = n_obs // self.block_size
+        self.block_boundaries = np.arange(0, n_obs, self.block_size) # Block indices in obs
 
-        self.skf_blocks = [StratifiedKFold(n_splits=self.n_splits, shuffle=True, random_state=self.random_state) for _ in range(self.n_blocks)]
+    
+
+    def create_time_blocks(self, X, y):
+        X_blocks, y_blocks = [], []
+        for block_index in range(self.n_blocks):
+            start = self.block_boundaries[block_index]
+            if block_index < self.n_blocks - 1:  
+                end = self.block_boundaries[block_index + 1]
+                mask = (X["obs"] >= start) & (X["obs"] < end)
+            else: 
+                mask = (X["obs"] >= start)
+
+            X_block = X[mask]
+            y_block = y[mask]
+
+            X_blocks.append(X_block)
+            y_blocks.append(y_block)
+
+        return X_blocks, y_blocks
         
     def split(self, X, y):
+        
+        X_blocks, y_blocks = self.create_time_blocks(X, y)
+
+        skf_blocks = [StratifiedKFold(n_splits=self.n_splits) for _ in range(self.n_blocks)]
+        block_splitters = []
+        for block_nr in range(self.n_blocks):
+            block_splitters.append(skf_blocks[block_nr].split(X_blocks[block_nr], y_blocks[block_nr]))
+
         for split in range(self.n_splits):
             train_indices = []
             test_indices = []
-            for block_index in range(self.n_blocks):
-                train_block_indices, test_block_indices = self.split_block(block_index, X, y)
-                train_indices.extend(train_block_indices)
-                test_indices.extend(test_block_indices)
+            for block_nr in range(self.n_blocks):
+                splitter = block_splitters[block_nr]
+                train_block_indices, test_block_indices = next(splitter)
+                train_indices.append(X_blocks[block_nr].iloc[train_block_indices].index.values)
+                test_indices.append(X_blocks[block_nr].iloc[test_block_indices].index.values)
+            
+            train_indices = np.concatenate(train_indices)
+            test_indices = np.concatenate(test_indices)
+            
+            # for train_block_indices, test_block_indices in [self.split_block(block_nr) for block_nr in range(self.n_blocks)]:
+            #     train_indices.extend(train_block_indices)
+            #     test_indices.extend(test_block_indices)
             yield train_indices, test_indices
 
-    def split_block(self, block_index, X, y):
-        start = self.block_indices[block_index]
-        end = self.block_indices[block_index + 1]
-        X_block = X[start:end]
-        y_block = y[start:end]
+    # def split_block(self, block_nr):
 
-        for train_index, test_index in self.skf_blocks[block_index].split(X_block, y_block):
-            yield train_index, test_index
+    #     for train_index, test_index in self.skf_blocks[block_nr].split(self.X_blocks[block_nr], self.y_blocks[block_nr]):
+    #         yield train_index, test_index
     
     def get_n_splits(self, X, y=None, groups=None):
         return self.n_splits
