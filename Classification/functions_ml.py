@@ -327,7 +327,49 @@ class TemporalStratifiedKFold:
         self.n_blocks = n_obs // self.block_size
         self.block_boundaries = np.arange(0, n_obs, self.block_size) # Block indices in obs
 
-    
+    @classmethod
+    def train_validation_split(cls, df:pd.DataFrame, ratios:list):
+
+        # # Count the number of samples per class per observation
+        N_samples = df[(df["obs"] == 0) & (df["inside_eddy"] == 0)].shape[0] # Assuming equal number of samples per obs and class
+
+        # Determine number of samples that should be included in train and validation set 
+        # for each class at each obs. 
+        m_train = int(np.ceil(ratios[0] * N_samples))
+        #m_val = N_samples - m_train
+
+        #------------------------------------------------------------
+        # Pandas group version
+        def sample_grouped(df_group, M_train:int):
+            #df_group = group
+            indices = df_group.index.values
+            np.random.shuffle(indices)
+            return indices[:M_train]#, df.loc[indices[M_train:]]
+
+
+        df_grouped = df.groupby(['obs', 'inside_eddy'])
+        # df_train = df_grouped.apply(lambda group: group.sample(n=m_train, random_state=42))
+        # df_val = df_grouped.apply(lambda group: group.drop(df_train.loc[group.index].index)).reset_index(drop=True)
+        train_indices = df_grouped.apply(lambda group: sample_grouped(group, m_train))
+        train_indices = np.concatenate(train_indices.values)
+
+        #------------------------------------------------------------
+        # For-loop version
+        # N_obs = len(np.unique(df["obs"]))
+        # train_indices = []
+
+        # for obs in range(N_obs):
+        #     for cl in np.unique(df["inside_eddy"]):
+        #         group = df[(df["obs"] == obs) & (df["inside_eddy"] == cl)]
+        #         indices = group.index.values
+        #         np.random.shuffle(indices)
+        #         train_indices.extend(indices[:m_train])
+        #------------------------------------------------------------
+
+        df_train = df.loc[train_indices]
+        df_val = df.drop(train_indices)
+
+        return df_train, df_val
 
     def create_time_blocks(self, X, y):
         X_blocks, y_blocks = [], []
