@@ -2,7 +2,7 @@
 #
 #SBATCH -J lag_times
 #SBATCH -p normal
-#SBATCH -w node03
+#SBATCH -w node06
 #SBATCH -t 3-00:00:00
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=1

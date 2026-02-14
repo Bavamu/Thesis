@@ -90,13 +90,13 @@ def plot_autocorr(ax, time, df_corr, variables):
     ax.set_ylabel('Autocorrelation')
     ax.legend()
 
-variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'dia_Fe', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe2','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
+variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'Fe_big', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
 # variables = ['conservative_temperature', 'absolute_salinity']
 
 # Real data
 load_folder = '/nethome/6281281/Thesis/Data/'
-ds_path = os.path.join(load_folder, 'ds_preprocessed_2020-01-01.nc')
-results_folder = '/nethome/6281281/Thesis/Results/DataExploration/Autocorrelation/2020_01_01/'
+ds_path = os.path.join(load_folder, 'traj_preprocessed_2020-01-01.nc')
+results_folder = '/nethome/6281281/Thesis/Results/DataExploration/traj_preprocessed_2020-01-01/autocorrelation/'
 
 # Test data
 # load_folder = '/nethome/6281281/Thesis/Data/'
@@ -109,13 +109,13 @@ results_folder = '/nethome/6281281/Thesis/Results/DataExploration/Autocorrelatio
 ds = xr.open_mfdataset(ds_path)
 
 # Get autocorrelation trends for entire dataset
-# time, df_corr, df_std = get_autocorr_trends(ds, variables, n_lags=150)
-# df_lag_times = get_autocorr_times(time, df_corr)
+time, df_corr, df_std = get_autocorr_trends(ds, variables, n_lags=150)
+df_lag_times = get_autocorr_times(time, df_corr)
 
-# os.makedirs(results_folder, exist_ok=True)
-# df_corr.to_csv(os.path.join(results_folder, 'df_corr.csv'))
-# df_std.to_csv(os.path.join(results_folder, 'df_std.csv'))
-# df_lag_times.to_csv(os.path.join(results_folder, 'df_lag_times.csv'))
+os.makedirs(results_folder, exist_ok=True)
+df_corr.to_csv(os.path.join(results_folder, 'df_corr.csv'))
+df_std.to_csv(os.path.join(results_folder, 'df_std.csv'))
+df_lag_times.to_csv(os.path.join(results_folder, 'df_lag_times.csv'))
 
 ## Get autocorrelation times for pure core trajectories
 ds_core = sample_eddy_class(ds, 2)
