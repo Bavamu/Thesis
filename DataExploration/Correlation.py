@@ -12,7 +12,7 @@ from sklearn.preprocessing import StandardScaler, scale, scale
 
 import sys
 sys.path.insert(1, '/nethome/6281281/Thesis/')
-from functions import VariableLabelFormatter
+from functions import VariableLabelFormatter as vlf
 
 variable_settings = pd.read_csv("/nethome/6281281/Thesis/variables.csv", sep=";").fillna("")
 variable_settings.set_index('variable_name', inplace=True)
@@ -103,31 +103,48 @@ def plot_variable_vs_pc(principal_components, data, variable_names):
             #ax.set_xticks([])
             ax.set_xticklabels([])
 
-def pca_arrow_plot(ax, variables, loadings):
+def pca_arrow_plot(ax, variables, loadings, **kwargs):
 
     color = cm.rainbow(np.linspace(0, 1, len(variables)))
 
     for ii, var in enumerate(variables):
         xv = loadings.loc[var,'PC1'] 
         yv = loadings.loc[var,'PC2'] 
-        ax.arrow(0, 0, xv, yv, head_width=0.01, head_length=0.01, fc=color[ii], ec=color[ii])
 
-        # ax.add_patch(FancyArrowPatch(
-        # (0,0), (xv, yv),
-        # arrowstyle='-|>',
-        # lw=6, color=color[ii],
-        # shrinkA=0, shrinkB=0
-        # ))
+        ax.add_patch(FancyArrowPatch(
+                        (0,0), (xv, yv),
+                        arrowstyle='-|>',
+                        mutation_scale=20,
+                        #lw=6, 
+                        color=color[ii],
+                        shrinkA=0, shrinkB=0
+                        ))
 
-        formatter = VariableLabelFormatter(variable_settings, var)
-        label = formatter.get_symbol()
+        label = vlf.get_symbol(var, variable_settings)
         if label == '$$':
             label = var  # Fallback to variable name if no symbol is found
 
-        ax.text(xv*1.1, yv*1.1, label, fontsize=25, color=color[ii], ha='center', va='center')
+        ax.text(xv*1.1, yv*1.1, label, fontsize=14, color=color[ii], ha='center', va='center')
 
-    ax.set_xlabel('Principal component 1', fontsize=35)
-    ax.set_ylabel('Principal component 2', fontsize=35)
+    #
+    x_max = loadings["PC1"].abs().max()
+    y_max = loadings["PC2"].abs().max()
+    ax.set_xlim(-x_max*1.1, x_max*1.1)
+    ax.set_ylim(-y_max*1.1, y_max*1.1)
+
+    exp_var = kwargs.get('explained_variance', None)
+    if exp_var:
+        xlabel = f'Principal component 1 ({exp_var[0]*100:.1f}%)'
+        ylabel = f'Principal component 2 ({exp_var[1]*100:.1f}%)'
+    else :
+        xlabel = 'Principal component 1'
+        ylabel = 'Principal component 2'
+
+    ax.set_xlabel(xlabel, fontsize=16)
+    ax.set_ylabel(ylabel, fontsize=16)
+
+    ax.tick_params(axis='both', which='major', labelsize=14)
+
     ax.axhline(0, color='black', linewidth=2, linestyle='--')
     ax.axvline(0, color='black', linewidth=2, linestyle='--')
     ax.grid()
@@ -190,10 +207,11 @@ load_folder = '/nethome/6281281/Thesis/Data/'
 file_name = 'obs_preprocessed_time_2020-01-01.parquet'
 df = pd.read_parquet(os.path.join(load_folder, file_name))
 
-results_folder = '/nethome/6281281/Thesis/Results/Classification/' + file_name.split('.')[0] + '/'
-
-variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'dia_Fe', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe2','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
+variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'Fe_big', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
 variables = sorted(variables)
+
+results_folder = '/nethome/6281281/Thesis/Results/DataExploration/' + file_name.split('.')[0] + '/Correlation/'
+
 
 #---------------------------------------------------------------------------------------------------
 ## Get correlation matrix with variables in alphabetical order
@@ -227,7 +245,7 @@ scaled_data = scaler.fit_transform(df[variables].values)
 
 pcas, explained_variance, cumulative_variance, loadings = perform_pca(scaled_data, variable_names=variables)
 
-print(loadings[["PC1", "PC2", "PC3"]].sort_values("PC3", ascending=False))
+#print(loadings[["PC1", "PC2", "PC3"]].sort_values("PC3", ascending=False))
 
 ## Scree plot
 # fig, ax = plt.subplots(figsize=(8, 6))
@@ -235,7 +253,7 @@ print(loadings[["PC1", "PC2", "PC3"]].sort_values("PC3", ascending=False))
 # fig.savefig(os.path.join(results_folder, 'PCA_scree_plot.png'), dpi=300)
 
 ## PCA arrow plot
-# fig, ax = plt.subplots(figsize=(16, 16))
-# # pca_arrow_plot(ax, variables, loadings, scale=3.5, label_offset=0.35)
-# pca_arrow_plot(ax, variables, loadings)
-# fig.savefig(os.path.join(results_folder, 'PCA_variable_arrow_plot.png'), dpi=300)
+fig, ax = plt.subplots(figsize=(16, 16))
+# pca_arrow_plot(ax, variables, loadings, scale=3.5, label_offset=0.35)
+pca_arrow_plot(ax, variables, loadings)
+fig.savefig(os.path.join(results_folder, 'PCA_variable_arrow_plot.png'), dpi=300)
