@@ -3,6 +3,8 @@ import numpy as np
 import os
 import matplotlib.pyplot as plt
 from matplotlib.patches import FancyArrowPatch
+from mpl_toolkits.mplot3d import Axes3D
+from mpl_toolkits.mplot3d import proj3d
 from matplotlib.pyplot import cm
 import cmocean.cm as ocm
 
@@ -104,7 +106,6 @@ def plot_variable_vs_pc(principal_components, data, variable_names):
             ax.set_xticklabels([])
 
 def pca_arrow_plot(ax, variables, loadings, **kwargs):
-
     color = cm.rainbow(np.linspace(0, 1, len(variables)))
 
     for ii, var in enumerate(variables):
@@ -149,58 +150,63 @@ def pca_arrow_plot(ax, variables, loadings, **kwargs):
     ax.axvline(0, color='black', linewidth=2, linestyle='--')
     ax.grid()
 
-# def pca_arrow_plot_3D(ax, variables, loadings):
+class Arrow3D(FancyArrowPatch):
+    def __init__(self, xs, ys, zs, *args, **kwargs):
+        super().__init__((0,0), (0,0), *args, **kwargs)
+        self._verts3d = xs, ys, zs
 
-#     color = cm.rainbow(np.linspace(0, 1, len(variables)))
+    def do_3d_projection(self, renderer=None):
+        xs3d, ys3d, zs3d = self._verts3d
+        xs, ys, zs = proj3d.proj_transform(xs3d, ys3d, zs3d, self.axes.M)
+        self.set_positions((xs[0],ys[0]),(xs[1],ys[1]))
+        return np.min(zs)
 
-#     for ii, var in enumerate(variables):
-#         xv = loadings.loc[var,'PC1'] 
-#         yv = loadings.loc[var,'PC2'] 
-#         zv = loadings.loc[var,'PC3']
-#         ax.arrow(0, 0, xv, yv, zv, head_width=0.01, head_length=0.01, fc=color[ii], ec=color[ii])
+def pca_arrow_plot_3d(ax, variables, loadings, **kwargs):
+    color = cm.rainbow(np.linspace(0, 1, len(variables)))
 
-#         formatter = VariableLabelFormatter(variable_settings, var)
-#         label = formatter.get_symbol()
-#         if label == '$$':
-#             label = var  # Fallback to variable name if no symbol is found
+    for ii, var in enumerate(variables):
+        xv = loadings.loc[var,'PC1'] 
+        yv = loadings.loc[var,'PC2'] 
+        zv = loadings.loc[var,'PC3']
 
-#         ax.text(xv*1.1, yv*1.1, label, fontsize=25, color=color[ii], ha='center', va='center')
+        arrow_prop_dict = dict(mutation_scale=20, arrowstyle="-|>", color=color[ii])
+        arrow = Arrow3D([0, xv], [0, yv], [0, zv], **arrow_prop_dict)
+        ax.add_artist(arrow)
 
-#     ax.set_xlabel('Principal component 1', fontsize=35)
-#     ax.set_ylabel('Principal component 2', fontsize=35)
-#     ax.axhline(0, color='black', linewidth=2, linestyle='--')
-#     ax.axvline(0, color='black', linewidth=2, linestyle='--')
-#     ax.grid()
+        label = vlf.get_symbol(var, variable_settings)
+        if label == '$$':
+            label = var  # Fallback to variable name if no symbol is found
 
-# def pca_arrow_plot(ax, variables, loadings, scale, label_offset):
-#     for var in variables:
-#         xv = loadings.loc[var,'PC1'] * scale
-#         yv = loadings.loc[var,'PC2'] * scale
+        ax.text(xv*1.1, yv*1.1, zv*1.1, label, fontsize=14, color=color[ii], ha='center', va='center')
 
-#         ax.add_patch(FancyArrowPatch(
-#             (0,0), (xv, yv),
-#             arrowstyle='-|>', mutation_scale=70,
-#             lw=6, color='xkcd:black',
-#             shrinkA=0, shrinkB=0
-#         ))
+    #
+    x_max = loadings["PC1"].abs().max()
+    y_max = loadings["PC2"].abs().max()
+    z_max = loadings["PC3"].abs().max()
+    ax.set_xlim3d(-x_max*1.1, x_max*1.1)
+    ax.set_ylim3d(-y_max*1.1, y_max*1.1)
+    ax.set_zlim3d(-z_max*1.1, z_max*1.1)
 
-#         norm = np.hypot(xv, yv)
-#         dx, dy = xv/norm, yv/norm
+    exp_var = kwargs.get('explained_variance', None)
+    if exp_var is not None:
+        xlabel = f'Principal component 1 ({exp_var[0]*100:.1f}%)'
+        ylabel = f'Principal component 2 ({exp_var[1]*100:.1f}%)'
+        zlabel = f'Principal component 3 ({exp_var[2]*100:.1f}%)'
+    else :
+        xlabel = 'Principal component 1'
+        ylabel = 'Principal component 2'
+        zlabel = 'Principal component 3'
 
-#         tx = xv + label_offset*dx
-#         ty = yv + label_offset*dy
+    ax.set_xlabel(xlabel, fontsize=16)
+    ax.set_ylabel(ylabel, fontsize=16)
+    ax.set_zlabel(zlabel, fontsize=16)
 
-#         formatter = VariableLabelFormatter(variable_settings, var)
-#         label = formatter.get_symbol()
-#         if label == '$$':
-#             label = var  # Fallback to variable name if no symbol is found
+    ax.tick_params(axis='both', which='major', labelsize=14)
 
-#         ax.text(
-#             tx, ty, label,
-#             fontsize=60, color='xkcd:black', weight='bold',
-#             ha='center', va='center'
-#         )
-
+    ax.plot([-x_max, x_max], [0, 0], [0, 0], color='black', linewidth=2, linestyle='--')
+    ax.plot([0, 0], [-y_max, y_max], [0, 0], color='black', linewidth=2, linestyle='--')
+    ax.plot([0, 0], [0, 0], [-z_max, z_max], color='black', linewidth=2, linestyle='--')
+    ax.grid()
 #---------------------------------------------------------------------------------------------------
 ## Load preprocessed observational data
 load_folder = '/nethome/6281281/Thesis/Data/'
@@ -252,8 +258,17 @@ pcas, explained_variance, cumulative_variance, loadings = perform_pca(scaled_dat
 # scree_plot(ax, explained_variance, cumulative_variance)
 # fig.savefig(os.path.join(results_folder, 'PCA_scree_plot.png'), dpi=300)
 
-## PCA arrow plot
-fig, ax = plt.subplots(figsize=(16, 16))
-# pca_arrow_plot(ax, variables, loadings, scale=3.5, label_offset=0.35)
-pca_arrow_plot(ax, variables, loadings)
-fig.savefig(os.path.join(results_folder, 'PCA_variable_arrow_plot.png'), dpi=300)
+## PCA arrow plot (2D)
+# fig, ax = plt.subplots(figsize=(16, 16))
+# pca_arrow_plot(ax, variables, loadings, explained_variance=explained_variance)
+# fig.savefig(os.path.join(results_folder, 'PCA_variable_arrow_plot.png'), dpi=300)
+
+## PCA arrow plot (3D)
+# import matplotlib
+# matplotlib.use("QtAgg")
+fig = plt.figure(figsize=(16, 16))
+ax = fig.add_subplot(111, projection='3d')
+pca_arrow_plot_3d(ax, variables, loadings, explained_variance=explained_variance)
+#fig.savefig(os.path.join(results_folder, 'PCA_variable_arrow_plot_3D.png'), dpi=300)
+
+plt.show()
