@@ -108,14 +108,14 @@ def save_field_to_zarr(ds_field:xr.Dataset, save_path:str, start:np.datetime64, 
     filename = f"fields_T_S_{time_str}.zarr"
     ds_field.to_zarr(os.path.join(save_path, filename), mode='w')
 
-def add_T_S_to_particles(ds_particles, ds_field):
-    if os.path.exists('weights_bilinear.nc'):
-        regridder = xe.Regridder(ds_field, ds_particles, 'bilinear', reuse_weights=True, filename='weights_bilinear.nc')
-    else:
-        regridder = xe.Regridder(ds_field, ds_particles, 'bilinear', reuse_weights=False, filename='weights_bilinear.nc')
+# def add_T_S_to_particles(ds_particles, ds_field):
+#     if os.path.exists('weights_bilinear.nc'):
+#         regridder = xe.Regridder(ds_field, ds_particles, 'bilinear', reuse_weights=True, filename='weights_bilinear.nc')
+#     else:
+#         regridder = xe.Regridder(ds_field, ds_particles, 'bilinear', reuse_weights=False, filename='weights_bilinear.nc')
 
-    ds_particles_T_S = regridder(ds_field[['T', 'S']])
-    print(ds_particles_T_S)
+#     ds_particles_T_S = regridder(ds_field[['T', 'S']])
+#     print(ds_particles_T_S)
 
 # def add_T_S_to_particles(ds_particles, ds_field):
 #     time_values = ds_particles.isel(trajectory=0).time.values

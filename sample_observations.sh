@@ -2,11 +2,11 @@
 #
 #SBATCH -J sample_observations
 #SBATCH -p normal
-#SBATCH -w node07
+#SBATCH -w node05
 #SBATCH -t 3-00:00:00
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=32
-#SBATCH --mem-per-cpu=4G
+#SBATCH --cpus-per-task=1
+#SBATCH --mem-per-cpu=20G
 #SBATCH -o /nethome/6281281/Thesis/sample_observations.%j.o
 #SBATCH -e /nethome/6281281/Thesis/sample_observations.%j.e
 cd /nethome/6281281/Thesis/

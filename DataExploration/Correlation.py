@@ -17,8 +17,6 @@ from functions import VariableLabelFormatter
 variable_settings = pd.read_csv("/nethome/6281281/Thesis/variables.csv", sep=";").fillna("")
 variable_settings.set_index('variable_name', inplace=True)
 
-results_folder = '/nethome/6281281/Thesis/Results/DataExploration/obs_preprocessed_2020-01-01/'
-
 #---------------------------------------------------------------------------------------------------
 def plot_correlation_matrix(corr_matrix):
     plt.figure(figsize=(16, 12))
@@ -64,7 +62,8 @@ def scree_plot(ax, explained_variance, cumulative_variance):
     ax.legend()
 
 '''
-If a predictor and a principal component correspond then you should see a line trend if you plot them vs one another. Function plots each of the predictors against each of the principal components.
+If a predictor and a principal component correspond then you should see a line trend if you plot them vs one another. 
+Function plots each of the predictors against each of the principal components.
 
 For more information: see ISLP, page 256 (https://www.statlearning.com/)
 '''
@@ -187,7 +186,11 @@ def pca_arrow_plot(ax, variables, loadings):
 
 #---------------------------------------------------------------------------------------------------
 ## Load preprocessed observational data
-df = pd.read_parquet('/nethome/6281281/Thesis/Data/obs_preprocessed_2020-01-01.parquet')
+load_folder = '/nethome/6281281/Thesis/Data/'
+file_name = 'obs_preprocessed_time_2020-01-01.parquet'
+df = pd.read_parquet(os.path.join(load_folder, file_name))
+
+results_folder = '/nethome/6281281/Thesis/Results/Classification/' + file_name.split('.')[0] + '/'
 
 variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'dia_Fe', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe2','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
 variables = sorted(variables)

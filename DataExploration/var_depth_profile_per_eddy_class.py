@@ -45,20 +45,23 @@ def var_depth_profile(ax, df, var, bin_width=10, plot_std=True):
                 alpha=0.2
         )
 
-    ax.set_xlabel(vlf.get_label(var, variable_settings))
-    ax.set_ylabel('z [m]')
+    ax.set_xlabel(vlf.get_label(var, variable_settings), fontsize=16)
+
+    ax.ticklabel_format(style='plain', axis='x')
+    ax.set_ylabel('z [m]', fontsize=16)
 
     ax.set_ylim(-500, 0)
+
+    ax.tick_params(axis='both', labelsize=14)
     
-    ax.legend() 
-    ax.set_title(f"Depth profile of {vlf.get_desc(var, variable_settings)}")
-    ax.legend()
+    ax.legend(fontsize=13, loc='upper right') 
+    ax.set_title(f"Depth profile of {vlf.get_desc(var, variable_settings)}", fontsize=18)
 
 
 
 # Real data
 load_folder = '/nethome/6281281/Thesis/Data/'
-data_file = 'obs_preprocessed_noTime_2020-01-01' # Without extension! 
+data_file = 'obs_preprocessed_time_2020-01-01' # Without extension! 
 variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'Fe_big', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
 df = pd.read_parquet(os.path.join(load_folder, data_file + '.parquet'))
 
@@ -77,17 +80,17 @@ results_folder = '/nethome/6281281/Thesis/Results/DataExploration/' + data_file 
 #----------------------------------------------------------------------------------------------
 # Depth profiles for specific variable
 #----------------------------------------------------------------------------------------------
-# var = 'PP'
+var = 'absolute_salinity'
 
-# fig, ax = plt.subplots(figsize=(10, 8))
-# var_depth_profile(ax, df, var, bin_width=10, plot_std=False)
-# fig.savefig(os.path.join(results_folder, f'depth_profile_{var}.png'), dpi=300)
+fig, ax = plt.subplots(figsize=(10, 8))
+var_depth_profile(ax, df, var, bin_width=10, plot_std=False)
+fig.savefig(os.path.join(results_folder, f'{var}_no_std.png'), dpi=300)
 
 #----------------------------------------------------------------------------------------------
 # Depth profiles for all variables
 #----------------------------------------------------------------------------------------------
 
-for var in variables:
-    fig, ax = plt.subplots(figsize=(10, 8))
-    var_depth_profile(ax, df, var, bin_width=10, plot_std=False)
-    fig.savefig(os.path.join(results_folder, f'{var}_no_std.png'), dpi=300)
+# for var in variables:
+#     fig, ax = plt.subplots(figsize=(10, 8))
+#     var_depth_profile(ax, df, var, bin_width=10, plot_std=False)
+#     fig.savefig(os.path.join(results_folder, f'{var}_no_std.png'), dpi=300)

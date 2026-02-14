@@ -10,12 +10,12 @@ from functions import VariableLabelFormatter as vlf
 variable_settings = pd.read_csv("/nethome/6281281/Thesis/variables.csv", sep=";").fillna("")
 variable_settings.set_index('variable_name', inplace=True)
 
-colors = {2:"red", 1:"green", 0:"dodgerblue"}
-# colors = {
-#     2: "#FD0000",       # orange
-#     1: "#00F300",  # green
-#     0: "#0044FF"     # blue
-# }
+#colors = {2:"red", 1:"green", 0:"dodgerblue"}
+colors = {
+    2: "#FD0000",       # orange
+    1: "#00F300",  # green
+    0: "#0044FF"     # blue
+}
 
 def hist_var(ax, df, var, nbins: int=None):
     eddy_classes = {2:"Core", 1:"Periphery", 0:"Outside"}
@@ -51,10 +51,12 @@ def hist_time(ax, df, nbins: int=30):
 
         ax.hist(data, bins=nbins, alpha=0.4, label=eddy_classes[eddy_class], color=colors[eddy_class], edgecolor="none", density=True)
     
-    ax.tick_params(axis='x', rotation=45)
-    ax.set_xlabel("Time")
-    ax.set_title("Histogram of Time")
-    ax.legend()
+    ax.xaxis.set_major_locator(plt.MaxNLocator(nbins=10))
+    ax.tick_params(axis='x', rotation=30)
+    ax.tick_params(axis='both', labelsize=14)
+    #ax.set_xlabel("Time", fontsize=16)
+    #ax.set_title("Histogram of Time")
+    ax.legend(fontsize=16)
 
 def hist_coord(ax, df, coord, nbins: int=30):
     eddy_classes = {2:"Core", 1:"Periphery", 0:"Outside"}
@@ -64,9 +66,9 @@ def hist_coord(ax, df, coord, nbins: int=30):
 
         ax.hist(data, bins=nbins, alpha=0.4, label=eddy_classes[eddy_class], color=colors[eddy_class], edgecolor="none", density=True)
     
-    ax.set_xlabel(coord.capitalize())
+    ax.set_xlabel(coord.capitalize(), fontsize=14)
     ax.set_title(f"Histogram of {coord.capitalize()}")
-    ax.legend()
+    ax.legend(fontsize=16)
 
 # Real data
 load_folder = '/nethome/6281281/Thesis/Data/'
@@ -121,6 +123,7 @@ var = 'alka'
 #----------------------------------------------------------------------------------------------
 fig, ax = plt.subplots(figsize=(10, 8))
 hist_time(ax, df, nbins=30)
+fig.tight_layout()
 fig.savefig(os.path.join(results_folder, f'hist_time.png'), dpi=300)
 
 # fig, ax = plt.subplots(figsize=(10, 8))

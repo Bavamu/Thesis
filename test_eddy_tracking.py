@@ -125,7 +125,7 @@ def plot_variable_contours(ax, ds, variable_name, variable_settings, levels:int,
 
 ## Data from 2020-01-01 simulation with BGC
 load_folder = '/storage/shared/oceanparcels/output_data/data_Arjen/'
-xarr = xr.open_mfdataset(os.path.join(load_folder, 'particles_2020-01-01.zarr'))
+xarr = xr.open_mfdataset(os.path.join(load_folder, '_particles_2020-01-01.zarr'))
 # xarr
 
 ## Data from preprocessed 2020-01-01 simulation
@@ -140,17 +140,19 @@ xarr = xr.open_mfdataset(os.path.join(load_folder, 'particles_2020-01-01.zarr'))
 ## Code to how the eddy classes of particles compare to contours of a variable at a specific time and depth range.
 ## Left plot shows the particles with inside eddy classes and the variable contours. The right plot shows the  
 ## reconstructed variable fields. 
-time = np.datetime64('2020-02-01T00:00:00.000000000')
-zmin, zmax = 200, 210 # depth range in meters
-#zmin, zmax = 400, 410 # depth range in meters
-var = 'PP' # variable name (abbreviation)
+time = np.datetime64('2020-02-28T00:00:00.000000000')
+#zmin, zmax = 0, 10 # depth range in meters
+zmin, zmax = 400, 410 # depth range in meters
+var = 'DIC' # variable name (abbreviation)
 
 ds = select_traj_time_depth_range(xarr, zrange=(zmin, zmax), time=time)
 print("Number of particles selected:", ds.dims['trajectory'])
 
-extent = [1.5, 4.5, 69, 70.5]
-#extent = [1.0, 5.0, 68.5, 70.5]
-levels = 10
+#extent = [1.5, 4.5, 69, 70.5]
+extent = [1.5, 5.0, 68.5, 70.3]
+#extent = [-5, 10.5, 67, 72.5]
+
+levels = 15
 mask = (ds['lon'] >= extent[0]) & (ds['lon'] <= extent[1]) & (ds['lat'] >= extent[2]) & (ds['lat'] <= extent[3])
 ds = ds.isel(trajectory=mask.values[:, 0])
 
@@ -158,19 +160,21 @@ ds = ds.isel(trajectory=mask.values[:, 0])
 fig, axs = plt.subplots(1, 2, subplot_kw={'projection': proj}, figsize=(12, 4))
 # Plot on the left: particles  coloured by variable
 setup_map(axs[0], extent=extent)
-plot_traj_colored_by_inside_eddy(axs[0], ds)
+plot_traj_colored_by_inside_eddy(axs[0], ds, alpha=0.2)
 #cntr = plot_variable_contours(ax, ds, variable_name=var, formatter=formatter, levels=5)
 cntr = plot_variable_contours_grid(axs[0], ds, variable_name=var, variable_settings=variable_settings, levels=levels)
 #axs[0].set_title(f'{formatter.Desc} of particles between {zmin} and {zmax} m at {str(time)[:10]}', fontsize=16)
 
 # Plot on the right: contours of variable
-setup_map(axs[1], extent=extent)
+setup_map(axs[1], extent=extent, hide_gl=['right', 'top', 'left'])
 #cntr = plot_variable_contours_grid(axs[1], ds, variable_name=var, variable_settings=variable_settings, levels=5, filled=True)
 cntr = plot_variable_contours(axs[1], ds, variable_name=var, variable_settings=variable_settings, levels=levels, filled=True)
 #axs[1].set_title(f'Contours of {formatter.Desc} between {zmin} and {zmax} m at {str(time)[:10]}', fontsize=16)
 
 #fig.suptitle(f'{formatter.Desc} of particles and contours between {zmin} and {zmax} m at {str(time)[:10]}', fontsize=18)
 fig.suptitle(f'${zmin} \\leq z < {zmax}$ m at {str(time)[:19]}, {vlf.get_desc(var, variable_settings)}', fontsize=16)
+
+fig.tight_layout()
 
 fig.savefig(f'particles_eddy_classes_{str(time)[:10]}_{zmin}-{zmax}m_contours_{var}.png', dpi=300)
 

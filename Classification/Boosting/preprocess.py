@@ -26,7 +26,7 @@ if __name__ == '__main__':
     data = data.compute()
 
     save_folder = '/nethome/6281281/Thesis/Data/'
-    data.to_parquet(save_folder + 'obs_preprocessed_noTime_2020-01-01.parquet')
+    data.to_parquet(save_folder + '_obs_preprocessed_noTime_2020-01-01.parquet')
     
     #------------------------------------------------------------------------------------------------------
     # Test data

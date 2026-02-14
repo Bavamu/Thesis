@@ -64,7 +64,7 @@ ax = importances.plot.box(vert=False, whis=10)
 ax.set_title("Permutation Importances (validation set)")
 ax.axvline(x=0, color="k", linestyle="--")
 ax.set_xlabel("Decrease in accuracy score")
-ax.figure.tight_layout()
+#ax.figure.tight_layout()
 
 ax.figure.savefig(os.path.join(model_path, "permutation_importance.png"), dpi=300)
 

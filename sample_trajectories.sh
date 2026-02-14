@@ -2,6 +2,7 @@
 #
 #SBATCH -J sample_trajectories
 #SBATCH -p normal
+#SBATCH -w node02
 #SBATCH -t 3-00:00:00
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=4
