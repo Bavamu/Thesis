@@ -20,9 +20,13 @@ variable_settings = pd.read_csv("/nethome/6281281/Thesis/variables.csv", sep=";"
 variable_settings.set_index('variable_name', inplace=True)
 
 #---------------------------------------------------------------------------------------------------
-def plot_correlation_matrix(corr_matrix):
+def plot_correlation_matrix(corr_matrix, absolute=False):
     plt.figure(figsize=(16, 12))
-    im = plt.imshow(corr_matrix, cmap='coolwarm', vmin=-1, vmax=1)
+    if absolute:
+        corr_matrix = np.abs(corr_matrix)
+        im = plt.imshow(corr_matrix, cmap='Reds', vmin=0, vmax=1)
+    else: 
+        im = plt.imshow(corr_matrix, cmap='coolwarm', vmin=-1, vmax=1)
     plt.colorbar(im, fraction=0.046, pad=0.04)
     plt.xticks(range(len(corr_matrix.columns)), corr_matrix.columns, rotation=90)
     plt.yticks(range(len(corr_matrix.index)), corr_matrix.index)
@@ -228,22 +232,21 @@ results_folder = '/nethome/6281281/Thesis/Results/DataExploration/' + file_name.
 
 #---------------------------------------------------------------------------------------------------
 ## Group variables in groups which have high correlation and very similar correlation to other variables. 
-# group1 = ["CHL", "CHL_nano", "phyto", "nanophyto", "nanophyto_Fe", "dia","dia_Fe2", "dia_chl", "PH", "DOC", "NH4", "zoo_meso", "zoo_micro"]
-# group2 = ["Fe", "NO3", "PO4"]
-# group3 = ["dia_Fe", "GSI", "CaCO3", "GOC"]
-# group4 = ["DIC", "alka"]
-# group5 = ["Fe_small", "POC"]
-# group6 = ["PP", "PAR"]
-# group7 = ["conservative_temperature", "absolute_salinity", "dia_Si", "O2"]
+group1 = ["CHL", "CHL_nano", "phyto", "nanophyto", "nanophyto_Fe", "dia","dia_Fe", "dia_chl", "PH", "DOC", "NH4", "zoo_meso", "zoo_micro"]
+group2 = ["Fe", "NO3", "PO4", "DIC"]
+group3 = ["Fe_big", "GSI", "CaCO3", "GOC"]
+group4 = ["Fe_small", "POC"]
+group5 = ["PP", "PAR"]
+group6 = ["alka", "conservative_temperature", "absolute_salinity", "dia_Si", "O2"]
 
-# combined = group1 + group2 + group3 + group4 + group5 + group6 + group7
-# for var in variables:
-#     if var not in combined:
-#         print(f"{var} is not included in any group.")
+combined = group1 + group2 + group3 + group4 + group5 + group6 
+for var in variables:
+    if var not in combined:
+        print(f"{var} is not included in any group.")
 
-# corr_matrix = df[combined].corr()
-# plot_correlation_matrix(corr_matrix)
-
+corr_matrix = df[combined].corr()
+plot_correlation_matrix(corr_matrix, absolute=False)
+plot_correlation_matrix(corr_matrix, absolute=True)
 #---------------------------------------------------------------------------------------------------
 ## PCA analysis
 scaler = StandardScaler()
@@ -264,11 +267,8 @@ pcas, explained_variance, cumulative_variance, loadings = perform_pca(scaled_dat
 # fig.savefig(os.path.join(results_folder, 'PCA_variable_arrow_plot.png'), dpi=300)
 
 ## PCA arrow plot (3D)
-# import matplotlib
-# matplotlib.use("QtAgg")
-fig = plt.figure(figsize=(16, 16))
-ax = fig.add_subplot(111, projection='3d')
-pca_arrow_plot_3d(ax, variables, loadings, explained_variance=explained_variance)
-#fig.savefig(os.path.join(results_folder, 'PCA_variable_arrow_plot_3D.png'), dpi=300)
-
-plt.show()
+# fig = plt.figure(figsize=(16, 16))
+# ax = fig.add_subplot(111, projection='3d')
+# ax.view_init(azim=45)
+# pca_arrow_plot_3d(ax, variables, loadings, explained_variance=explained_variance)
+# fig.savefig(os.path.join(results_folder, 'PCA_variable_arrow_plot_3D.png'), dpi=300)
