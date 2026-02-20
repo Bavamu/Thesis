@@ -13,15 +13,15 @@ class Regridder:
     def __init__(self, mesh_in, mesh_out, **kwargs):
         self.bounds = kwargs.get("bounds", None)
 
-        mesh_in = Regridder.remove_time_dim(mesh_in)
-        mesh_out = Regridder.remove_time_dim(mesh_out)
+        mesh_in = Regridder.remove_time_and_z_dims(mesh_in)
+        mesh_out = Regridder.remove_time_and_z_dims(mesh_out)
 
         # Get start and end indices of the center points (t-points) for the input and output meshes
         self.ind_in = Regridder.get_area_indices(mesh_in, "glamt", "gphit", self.bounds)
         self.ind_out = Regridder.get_area_indices(mesh_out, "glamt", "gphit", self.bounds)
 
-        self.mesh_in = Regridder.prepare(mesh_in, self.ind_in)
-        self.mesh_out = Regridder.prepare(mesh_out, self.ind_out)
+        self.mesh_in = Regridder.prepare_grid(mesh_in, self.ind_in)
+        self.mesh_out = Regridder.prepare_grid(mesh_out, self.ind_out)
 
         check_boundaries = kwargs.get("check", False)
         if check_boundaries:
@@ -36,11 +36,12 @@ class Regridder:
         self.regridder = xe.Regridder(self.mesh_in, self.mesh_out, "conservative", ignore_degenerate=True)
         
     @classmethod
-    def remove_time_dim(cls, ds:xr.Dataset):
+    def remove_time_and_z_dims(cls, ds:xr.Dataset):
         if "t" in ds.dims:
-            return ds.isel(t=0)
-        else:
-            return ds
+            ds = ds.isel(t=0)
+        if "z" in ds.dims:
+            ds = ds.isel(z=0)
+        return ds
 
     @classmethod
     def get_area_indices(cls, data:xr.Dataset, x_coord:str, y_coord:str, bounds:list | tuple):
@@ -63,9 +64,9 @@ class Regridder:
             return {"y_min": y_min, "y_max": y_max, "x_min": x_min, "x_max": x_max}
         
     # @classmethod
-    # def select_area(cls, data:xr.Dataset, indices:dict):
-    #     y_min, y_max, x_min, x_max = indices["y_min"], indices["y_max"], indices["x_min"], indices["x_max"]
-    #     return data.isel(y=slice(y_min, y_max+1), x=slice(x_min, x_max+1))
+    def select_area(cls, data:xr.Dataset, indices:dict):
+        y_min, y_max, x_min, x_max = indices["y_min"], indices["y_max"], indices["x_min"], indices["x_max"]
+        return data.isel(y=slice(y_min, y_max+1), x=slice(x_min, x_max+1))
 
     # Method to check whether the t-points (grid centers) are contained within the area defined by the
     # f-points (grid corners).    
@@ -84,20 +85,26 @@ class Regridder:
             raise ValueError("Some t-points on the North side of the domain have a higher latitude than the corresponding f-points.")
     
     @classmethod
-    def prepare(cls, ds, indices, variable_name=None):
+    def prepare_grid(cls, ds, indices):
         coords = dict(
-                        lon_b=(["y_b", "x_b"], ds.glamf.values[indices["y_min"]-1:indices["y_max"]+1, indices["x_min"]-1:indices["x_max"]+1]),
-                        lat_b=(["y_b", "x_b"], ds.gphif.values[indices["y_min"]-1:indices["y_max"]+1, indices["x_min"]-1:indices["x_max"]+1]),
-                        lon=(["y", "x"], ds.glamt.values[indices["y_min"]:indices["y_max"]+1, indices["x_min"]:indices["x_max"]+1]),
-                        lat=(["y", "x"], ds.gphit.values[indices["y_min"]:indices["y_max"]+1, indices["x_min"]:indices["x_max"]+1]),
-                    )
-        
-        if variable_name is None:
-            data_vars = None
-        else:
-            data_vars = dict(data=(['y', 'x'], ds[variable_name].values[indices["y_min"]:indices["y_max"]+1, indices["x_min"]:indices["x_max"]+1]))
+                    lon_b=(["y_b", "x_b"], ds.glamf.values[indices["y_min"]-1:indices["y_max"]+1, indices["x_min"]-1:indices["x_max"]+1]),
+                    lat_b=(["y_b", "x_b"], ds.gphif.values[indices["y_min"]-1:indices["y_max"]+1, indices["x_min"]-1:indices["x_max"]+1]),
+                    lon=(["y", "x"], ds.glamt.values[indices["y_min"]:indices["y_max"]+1, indices["x_min"]:indices["x_max"]+1]),
+                    lat=(["y", "x"], ds.gphit.values[indices["y_min"]:indices["y_max"]+1, indices["x_min"]:indices["x_max"]+1]),
+                )
+        #data_vars = dict(data=(['y', 'x'], ds[variable_name].values[indices["y_min"]:indices["y_max"]+1, indices["x_min"]:indices["x_max"]+1]))
 
         #ds_ = xr.Dataset(coords=coords, data_vars=data_vars)
+        return xr.Dataset(coords=coords)
+    
+    @classmethod
+    def prepare_data(cls, ds, indices, variable_name):
+        coords = dict(
+                      lon=(["y", "x"], ds.nav_lon.values[indices["y_min"]:indices["y_max"]+1, indices["x_min"]:indices["x_max"]+1]),
+                      lat=(["y", "x"], ds.nav_lat.values[indices["y_min"]:indices["y_max"]+1, indices["x_min"]:indices["x_max"]+1]),
+                    )
+
+        data_vars = dict(data=(['y', 'x'], ds[variable_name].values[indices["y_min"]:indices["y_max"]+1, indices["x_min"]:indices["x_max"]+1]))
         return xr.Dataset(coords=coords, data_vars=data_vars)
 
     @classmethod
@@ -114,17 +121,17 @@ class Regridder:
             raise ValueError("The latitudes of the output mesh do not match the aggregated latitudes of the input mesh.")
         
     def regrid(self, data, variable_name, **kwargs):
-        data_ = Regridder.prepare(data, self.ind_in, variable_name)
+        data_ = Regridder.prepare_data(data, self.ind_in, variable_name)
 
         check_lon_lat = kwargs.get("check_lon_lat", False)
         if check_lon_lat:
-            if not np.array_equal(self.mesh_in.lon.values, data.nav_lon.values):
+            if not np.array_equal(self.mesh_in.lon.values, data_.nav_lon.values):
                 raise ValueError("The longitude coordinates of the input and output meshes do not match.")
-            if not np.array_equal(self.mesh_in.lat.values, data.nav_lat.values):
+            if not np.array_equal(self.mesh_in.lat.values, data_.nav_lat.values):
                 raise ValueError("The latitude coordinates of the input and output meshes do not match.")
 
         data_regridded = self.regridder(data_)
-        data_regridded = data_regridded.rename({"lon": "nav_lon", "lat": "nav_lat"})
+        data_regridded = data_regridded.rename({"lon": "nav_lon", "lat": "nav_lat", "data": variable_name})
         return data_regridded
     
     @classmethod
@@ -146,124 +153,44 @@ class Regridder:
 
         return x, y
 
-        # if ind.shape[0] > 1:
-        #     y = ind[0, 0]
-        #     x = ind[0, 1]
-        # elif ind.shape[0] == 1:
-        #     y = ind[0, 0]
-        #     x = ind[0, 1]
-        # else:
-        #     x, y = None, None
+# def plot_field(ax, ds, var_name):
+#     lon = ds['nav_lon'].values
+#     lat = ds['nav_lat'].values
 
-        # return x, y
+#     var_name_in_dataset = variable_settings.loc[var_name, "ds_name_source"]
+#     if var_name_in_dataset == "talk":
+#         variables = list(ds.data_vars)
+#         if "talk" not in variables: var_name_in_dataset = "alk"
+#     if var_name_in_dataset == "dissic":
+#         variables = list(ds.data_vars)
+#         if "dissic" not in variables: var_name_in_dataset = "dic"
 
-def plot_field(ax, ds, var_name):
-    lon = ds['nav_lon'].values
-    lat = ds['nav_lat'].values
+#     var_values = ds[var_name_in_dataset].values
+#     mesh = ax.pcolormesh(lon, lat, var_values)
 
-    var_values = ds[var_name].values
-    mesh = ax.pcolormesh(lon, lat, var_values)
-
-    return mesh
-
-ocean_mesh = xr.open_dataset("/storage/shared/oceanparcels/input_data/MOi/domain_ORCA0083-N006/PSY4V3R1_mesh_hgr.nc")
-bgc_mesh = xr.open_dataset("/storage/shared/oceanparcels/input_data/MOi/domain_ORCA025-N006/mesh_hgr_PSY4V3_deg.nc")
-phys_data = xr.open_dataset("/storage/shared/oceanparcels/input_data/MOi/GLO12/psy4v3r1-daily_T_2020-07-04.nc")
-
-# Testing: make input grids and data smaller
-bounds = [-3, 9, 67.5, 71.5]
+#     return mesh
 
 
+# def plot_field(ax, ds, var_name):
+#     lon = ds['nav_lon'].values
+#     lat = ds['nav_lat'].values
+
+#     var_values = ds[var_name].values
+#     mesh = ax.pcolormesh(lon, lat, var_values)
+
+#     return mesh
 
 
-#rgdr = Regridder(ocean_mesh.isel(z=0), bgc_mesh, bounds=bounds, check=True, nx=3, ny=3)
 
-#----------------------------------------------------------------------------------------------------------------------
-## Find out relation between indices ocean and bgc meshes
 
-mesh_in = ocean_mesh.isel(z= 0, t=0)
-mesh_out = bgc_mesh
+# ocean_mesh = xr.open_dataset("/storage/shared/oceanparcels/input_data/MOi/domain_ORCA0083-N006/PSY4V3R1_mesh_hgr.nc")
+# bgc_mesh = xr.open_dataset("/storage/shared/oceanparcels/input_data/MOi/domain_ORCA025-N006/mesh_hgr_PSY4V3_deg.nc")
+# phys_data = xr.open_dataset("/storage/shared/oceanparcels/input_data/MOi/GLO12/psy4v3r1-daily_T_2020-07-04.nc")
 
-y_out = np.arange(848, 884, 1, dtype=int)
-x_out = np.arange(1105, 1145, 10, dtype=int)
+# # Testing: make input grids and data smaller
+# bounds = [-3, 9, 67.5, 71.5]
 
-fig, ax = plt.subplots(figsize=(12, 6))
-
-glamt_out = mesh_out.glamt.values
-gphit_out = mesh_out.gphit.values
-
-glamt_in = mesh_in.glamt.values
-gphit_in = mesh_in.gphit.values
-
-## Relation x_in(x_out)
-# for y in y_out:
-#     x_in_val = []
-#     x_out_val = []
-#     for x in x_out:
-#         lon, lat = glamt_out[y, x], gphit_out[y, x]
-
-#         mask = (glamt_in == lon) & (gphit_in == lat)
-#         ind = np.argwhere(mask)
-        
-#         if (ind.size != 0):
-#             y_in = ind[0, 0]
-#             x_in = ind[0, 1]
-#         else:
-#             y_in = None
-#             x_in = None
-
-#         if (x_in is not None) and (y_in is not None):
-#             x_in_val.append(x_in)
-#             x_out_val.append(x)
-
-#     x_in_val = np.array(x_in_val)
-#     x_out_val = np.array(x_out_val)
-
-#     if x_in_val.size > 0:
-#         ax.scatter(x_out_val, x_in_val, label="$j_{out} =$" + f"{y}")
-
-# ax.plot(x_out_val, 2*x_out_val + (x_out_val-2), label="$j_{in} = 2*j_{out} + (j_{out}-2)$", linestyle='--', color='red')
-# ax.set_xlabel("$i_{out}$")
-# ax.set_ylabel("$i_{in}$")        
-
-# ax.legend()
-
-# fig.savefig("/nethome/6281281/Thesis/DataExploration/Source/regrid_relation_x_in_vs_x_out.png")
-
-## Relation y_in(y_out)
-for x in x_out:
-    y_in_val = []
-    y_out_val = []
-    for y in y_out:
-        lon, lat = glamt_out[y, x], gphit_out[y, x]
-
-        mask = (glamt_in == lon) & (gphit_in == lat)
-        ind = np.argwhere(mask)
-        
-        if (ind.size != 0):
-            y_in = ind[0, 0]
-            x_in = ind[0, 1]
-        else:
-            y_in = None
-            x_in = None
-
-        if (x_in is not None) and (y_in is not None):
-            y_in_val.append(y_in)
-            y_out_val.append(y)
-
-    y_in_val = np.array(y_in_val)
-    y_out_val = np.array(y_out_val)
-
-    if y_in_val.size > 0:
-        ax.scatter(y_out_val, y_in_val, label="$i_{out} =$" + f"{x}")
-
-ax.plot(y_out_val, 3*y_out_val - 3, label="$j_{in} = 3*j_{out} - 3$", linestyle='--', color='red')
-ax.set_xlabel("$y_{out}$")
-ax.set_ylabel("$y_{in}$")        
-
-ax.legend()
-
-fig.savefig("/nethome/6281281/Thesis/DataExploration/Source/regrid_relation_y_in_vs_y_out.png")
+# rgdr = Regridder(ocean_mesh, bgc_mesh, bounds=bounds, check_boundaries=True)
 
 #----------------------------------------------------------------------------------------------------------------------
 # Plot data before regridding 
