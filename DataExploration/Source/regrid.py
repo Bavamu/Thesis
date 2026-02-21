@@ -13,15 +13,23 @@ class Regridder:
     def __init__(self, mesh_in, mesh_out, **kwargs):
         self.bounds = kwargs.get("bounds", None)
 
-        mesh_in = Regridder.remove_time_and_z_dims(mesh_in)
-        mesh_out = Regridder.remove_time_and_z_dims(mesh_out)
+        # Optionally remove dimensions (e.g. time, depth) )
+        remove_dims = kwargs.get("remove_dims", [])
+        mesh_in = Regridder.remove_dims(mesh_in, remove_dims)
+        mesh_out = Regridder.remove_dims(mesh_out, remove_dims)
 
         # Get start and end indices of the center points (t-points) for the input and output meshes
         self.ind_in = Regridder.get_area_indices(mesh_in, "glamt", "gphit", self.bounds)
         self.ind_out = Regridder.get_area_indices(mesh_out, "glamt", "gphit", self.bounds)
 
-        self.mesh_in = Regridder.prepare_grid(mesh_in, self.ind_in)
-        self.mesh_out = Regridder.prepare_grid(mesh_out, self.ind_out)
+        # Optionally set depth levels based on wfiles. 
+        self.depth_grid = kwargs.get("depth_grid", None)
+
+        self.mesh_in = Regridder.prepare_grid(mesh_in, self.ind_in, depth_grid=self.depth_grid)
+        self.mesh_out = Regridder.prepare_grid(mesh_out, self.ind_out, depth_grid=self.depth_grid)
+
+        # self.mesh_in = Regridder.prepare_grid(mesh_in, self.ind_in)
+        # self.mesh_out = Regridder.prepare_grid(mesh_out, self.ind_out)
 
         check_boundaries = kwargs.get("check", False)
         if check_boundaries:
@@ -36,11 +44,10 @@ class Regridder:
         self.regridder = xe.Regridder(self.mesh_in, self.mesh_out, "conservative", ignore_degenerate=True)
         
     @classmethod
-    def remove_time_and_z_dims(cls, ds:xr.Dataset):
-        if "t" in ds.dims:
-            ds = ds.isel(t=0)
-        if "z" in ds.dims:
-            ds = ds.isel(z=0)
+    def remove_dims(cls, ds:xr.Dataset, remove_dims:list):
+        for dim in remove_dims:
+            if dim in ds.dims:
+                ds = ds.isel(**{dim: 0})
         return ds
 
     @classmethod
@@ -53,6 +60,7 @@ class Regridder:
             mask_lon = (data[x_coord] >= lon_min) & (data[x_coord] <= lon_max)
             mask = mask_lat & mask_lon
 
+
             # Only select indices where mask is True
             y_idx, x_idx = np.where(mask)
             if len(y_idx) == 0 or len(x_idx) == 0:
@@ -63,7 +71,7 @@ class Regridder:
 
             return {"y_min": y_min, "y_max": y_max, "x_min": x_min, "x_max": x_max}
         
-    # @classmethod
+    @classmethod
     def select_area(cls, data:xr.Dataset, indices:dict):
         y_min, y_max, x_min, x_max = indices["y_min"], indices["y_max"], indices["x_min"], indices["x_max"]
         return data.isel(y=slice(y_min, y_max+1), x=slice(x_min, x_max+1))
@@ -85,26 +93,32 @@ class Regridder:
             raise ValueError("Some t-points on the North side of the domain have a higher latitude than the corresponding f-points.")
     
     @classmethod
-    def prepare_grid(cls, ds, indices):
+    def prepare_grid(cls, ds, indices, depth_grid=None):
         coords = dict(
                     lon_b=(["y_b", "x_b"], ds.glamf.values[indices["y_min"]-1:indices["y_max"]+1, indices["x_min"]-1:indices["x_max"]+1]),
                     lat_b=(["y_b", "x_b"], ds.gphif.values[indices["y_min"]-1:indices["y_max"]+1, indices["x_min"]-1:indices["x_max"]+1]),
                     lon=(["y", "x"], ds.glamt.values[indices["y_min"]:indices["y_max"]+1, indices["x_min"]:indices["x_max"]+1]),
                     lat=(["y", "x"], ds.gphit.values[indices["y_min"]:indices["y_max"]+1, indices["x_min"]:indices["x_max"]+1]),
                 )
-        #data_vars = dict(data=(['y', 'x'], ds[variable_name].values[indices["y_min"]:indices["y_max"]+1, indices["x_min"]:indices["x_max"]+1]))
+        
+        if depth_grid is not None:
+            coords["deptht"] = (["deptht"], depth_grid.deptht.values)
 
-        #ds_ = xr.Dataset(coords=coords, data_vars=data_vars)
         return xr.Dataset(coords=coords)
     
     @classmethod
-    def prepare_data(cls, ds, indices, variable_name):
+    def prepare_data(cls, ds, indices, variable_name, depth_grid=None):
         coords = dict(
                       lon=(["y", "x"], ds.nav_lon.values[indices["y_min"]:indices["y_max"]+1, indices["x_min"]:indices["x_max"]+1]),
                       lat=(["y", "x"], ds.nav_lat.values[indices["y_min"]:indices["y_max"]+1, indices["x_min"]:indices["x_max"]+1]),
                     )
-
-        data_vars = dict(data=(['y', 'x'], ds[variable_name].values[indices["y_min"]:indices["y_max"]+1, indices["x_min"]:indices["x_max"]+1]))
+        
+        if depth_grid is not None:
+            coords["deptht"] = (["deptht"], depth_grid.deptht.values)
+            # In 3D case, data has shape (depth, y, x) 
+            data_vars = dict(data=(['deptht', 'y', 'x'], ds[variable_name].values[:, indices["y_min"]:indices["y_max"]+1, indices["x_min"]:indices["x_max"]+1]))
+        else:
+            data_vars = dict(data=(['y', 'x'], ds[variable_name].values[indices["y_min"]:indices["y_max"]+1, indices["x_min"]:indices["x_max"]+1]))
         return xr.Dataset(coords=coords, data_vars=data_vars)
 
     @classmethod
@@ -121,14 +135,14 @@ class Regridder:
             raise ValueError("The latitudes of the output mesh do not match the aggregated latitudes of the input mesh.")
         
     def regrid(self, data, variable_name, **kwargs):
-        data_ = Regridder.prepare_data(data, self.ind_in, variable_name)
+        data_ = Regridder.prepare_data(data, self.ind_in, variable_name, depth_grid=self.depth_grid)
 
         check_lon_lat = kwargs.get("check_lon_lat", False)
         if check_lon_lat:
-            if not np.array_equal(self.mesh_in.lon.values, data_.nav_lon.values):
-                raise ValueError("The longitude coordinates of the input and output meshes do not match.")
-            if not np.array_equal(self.mesh_in.lat.values, data_.nav_lat.values):
-                raise ValueError("The latitude coordinates of the input and output meshes do not match.")
+            if not np.array_equal(self.mesh_in.lon.values, data_.lon.values):
+                raise ValueError("The longitude coordinates of the input mesh and data do not match.")
+            if not np.array_equal(self.mesh_in.lat.values, data_.lat.values):
+                raise ValueError("The latitude coordinates of the input mesh and data do not match.")
 
         data_regridded = self.regridder(data_)
         data_regridded = data_regridded.rename({"lon": "nav_lon", "lat": "nav_lat", "data": variable_name})
@@ -183,14 +197,15 @@ class Regridder:
 
 
 
-# ocean_mesh = xr.open_dataset("/storage/shared/oceanparcels/input_data/MOi/domain_ORCA0083-N006/PSY4V3R1_mesh_hgr.nc")
-# bgc_mesh = xr.open_dataset("/storage/shared/oceanparcels/input_data/MOi/domain_ORCA025-N006/mesh_hgr_PSY4V3_deg.nc")
-# phys_data = xr.open_dataset("/storage/shared/oceanparcels/input_data/MOi/GLO12/psy4v3r1-daily_T_2020-07-04.nc")
+ocean_mesh = xr.open_dataset("/storage/shared/oceanparcels/input_data/MOi/domain_ORCA0083-N006/PSY4V3R1_mesh_hgr.nc")
+bgc_mesh = xr.open_dataset("/storage/shared/oceanparcels/input_data/MOi/domain_ORCA025-N006/mesh_hgr_PSY4V3_deg.nc")
+phys_data = xr.open_dataset("/storage/shared/oceanparcels/input_data/MOi/GLO12/psy4v3r1-daily_T_2020-07-04.nc")
 
 # # Testing: make input grids and data smaller
 # bounds = [-3, 9, 67.5, 71.5]
 
-# rgdr = Regridder(ocean_mesh, bgc_mesh, bounds=bounds, check_boundaries=True)
+# rgdr = Regridder(ocean_mesh, bgc_mesh, depth_grid = phys_data.deptht, bounds=bounds, check_boundaries=True, remove_dims=["t", "z"])
+# data_regridded = rgdr.regrid(phys_data, "votemper", check_lon_lat=True)
 
 #----------------------------------------------------------------------------------------------------------------------
 # Plot data before regridding 
