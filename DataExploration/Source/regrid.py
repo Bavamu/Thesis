@@ -3,6 +3,11 @@ import xesmf as xe
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
+from glob import glob
+
+# Imports necessary for select_files function. 
+from datetime import datetime, date, timedelta
+import os
 
 import sys
 sys.path.insert(1, '/nethome/6281281/Thesis/')
@@ -11,16 +16,30 @@ sys.path.insert(1, '/nethome/6281281/Thesis/')
 
 class Regridder:
     def __init__(self, mesh_in, mesh_out, **kwargs):
-        self.bounds = kwargs.get("bounds", None)
+        self.area = kwargs.get("area", None)
+        self.ind_in = kwargs.get("indices_in", None)
+        self.ind_out = kwargs.get("indices_out", None)
+
+        # User should provide either area or indices, but not both.
+        if self.area is None: 
+            if (self.ind_in is None) or (self.ind_out is None):
+                raise ValueError("Either 'area' or both 'indices_in' and 'indices_out' must be provided.")
+
+            self.ind_in = {"y_min": self.ind_in["lat"][0], "y_max": self.ind_in["lat"][-1], "x_min": self.ind_in["lon"][0], "x_max": self.ind_in["lon"][-1]}
+            self.ind_out = {"y_min": self.ind_out["lat"][0], "y_max": self.ind_out["lat"][-1], "x_min": self.ind_out["lon"][0], "x_max": self.ind_out["lon"][-1]}
+            
+        else:
+            if (self.ind_in is not None) or (self.ind_out is not None):
+                raise ValueError("If 'area' is provided, 'indices_in' and 'indices_out' should not be provided.")
+            
+            # Get start and end indices of the center points (t-points) for the input and output meshes
+            self.ind_in = Regridder.get_area_indices(mesh_in, "glamt", "gphit", self.area)
+            self.ind_out = Regridder.get_area_indices(mesh_out, "glamt", "gphit", self.area)
 
         # Optionally remove dimensions (e.g. time, depth) )
         remove_dims = kwargs.get("remove_dims", [])
         mesh_in = Regridder.remove_dims(mesh_in, remove_dims)
         mesh_out = Regridder.remove_dims(mesh_out, remove_dims)
-
-        # Get start and end indices of the center points (t-points) for the input and output meshes
-        self.ind_in = Regridder.get_area_indices(mesh_in, "glamt", "gphit", self.bounds)
-        self.ind_out = Regridder.get_area_indices(mesh_out, "glamt", "gphit", self.bounds)
 
         # Optionally set depth levels based on wfiles. 
         self.depth_grid = kwargs.get("depth_grid", None)
@@ -167,6 +186,67 @@ class Regridder:
 
         return x, y
 
+class TemporalAggregator:
+    def __init__(self, dir_phys, dir_bgc, date_start, dt_sim):
+        self.dir_phys = dir_phys
+        self.dir_bgc = dir_bgc
+        self.date_start = date_start
+        self.date_stop = date_start + dt_sim
+
+        self.day = np.timedelta64(1, 'D')
+
+        self.bgc_dates, _ = self.select_dates_and_files(self.dir_bgc, "chl_%4i*.nc", self.date_start, self.date_stop)
+        start_phys = self.bgc_dates[0] - np.timedelta64(3, 'D')
+        stop_phys = self.bgc_dates[-1] + np.timedelta64(3, 'D')
+        self.phys_dates, self.T_files = self.select_dates_and_files(self.dir_phys, "psy4v3r1-daily_T_%4i-*.nc", start_phys, stop_phys)
+        _, self.S_files = self.select_dates_and_files(self.dir_phys, "psy4v3r1-daily_S_%4i-*.nc", start_phys, stop_phys)
+
+    # Fieldset creation helper functions
+    def select_dates_and_files(self, dirread, string_, date_start, date_stop, i_date_s=-13, i_date_e=-3, dt_margin=8):
+        # set dt_margin to e.g. 32 when dealing with monthly data, or 8 when dealing with weekly data
+        yr0 = date_start.year
+
+        time_start = date_start - timedelta(days=dt_margin)
+        time_end = date_stop + timedelta(days=dt_margin)
+        yrEnd = time_end.year
+
+        ragged_files = [glob(dirread + string_ % (yr0+i)) for i in range(-1, yrEnd-yr0+1)]
+        possible_files = []
+
+        for i in range(len(ragged_files)):
+            for file_ in ragged_files[i]:
+                possible_files.append(file_)
+
+        possible_files = sorted(possible_files)
+
+        indices_use = []
+        dates = []
+        for i1, file_ in enumerate(possible_files):
+            str_date = os.path.basename(file_)[i_date_s:i_date_e]
+            date = np.datetime64(str_date)
+
+            if date.astype('datetime64[D]') > time_start and date.astype('datetime64[D]') < time_end:
+                indices_use.append(i1)
+                dates.append(date)
+
+        files_use = list(possible_files[i] for i in indices_use)
+        return np.array(dates), files_use
+    
+    def load_data(self):
+        ds_list = []
+        for ii, date in enumerate(self.phys_dates):
+            ds_T = xr.open_dataset(self.T_files[ii])
+            ds_S = xr.open_dataset(self.S_files[ii])
+            
+            ds_T["S"] = ds_S['vosaline']
+            ds_T = ds_T.expand_dims({'time': [ds_T.time_counter.values]})
+            ds_list.append(ds_T)    
+
+        return xr.concat(ds_list, dim='time')
+
+    def aggregate(self, data, time_window=7):
+        return data.rolling(time={"time": time_window}, center=True).mean().dropna(dim="time", how="all")
+
 # def plot_field(ax, ds, var_name):
 #     lon = ds['nav_lon'].values
 #     lat = ds['nav_lat'].values
@@ -193,8 +273,6 @@ class Regridder:
 #     mesh = ax.pcolormesh(lon, lat, var_values)
 
 #     return mesh
-
-
 
 
 ocean_mesh = xr.open_dataset("/storage/shared/oceanparcels/input_data/MOi/domain_ORCA0083-N006/PSY4V3R1_mesh_hgr.nc")
