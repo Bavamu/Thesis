@@ -1,3 +1,5 @@
+import re
+
 import xarray as xr
 import xesmf as xe
 import numpy as np
@@ -193,59 +195,123 @@ class TemporalAggregator:
         self.date_start = date_start
         self.date_stop = date_start + dt_sim
 
-        self.day = np.timedelta64(1, 'D')
+        self.day = pd.Timedelta(days=1)
 
-        self.bgc_dates, _ = self.select_dates_and_files(self.dir_bgc, "chl_%4i*.nc", self.date_start, self.date_stop)
-        start_phys = self.bgc_dates[0] - np.timedelta64(3, 'D')
-        stop_phys = self.bgc_dates[-1] + np.timedelta64(3, 'D')
-        self.phys_dates, self.T_files = self.select_dates_and_files(self.dir_phys, "psy4v3r1-daily_T_%4i-*.nc", start_phys, stop_phys)
-        _, self.S_files = self.select_dates_and_files(self.dir_phys, "psy4v3r1-daily_S_%4i-*.nc", start_phys, stop_phys)
+        self.bgc_files = self.select_files(self.dir_bgc, "biomer4v2r1-weekly_chl", self.date_start, self.date_stop)
+        start_phys = self.bgc_files.index[0] - 3*self.day
+        stop_phys = self.bgc_files.index[-1] + 3*self.day
+        self.T_files = self.select_files(self.dir_phys, "psy4v3r1-daily_T", start_phys, stop_phys, dt_margin=0)
+        self.S_files = self.select_files(self.dir_phys, "psy4v3r1-daily_S", start_phys, stop_phys, dt_margin=0)
 
     # Fieldset creation helper functions
-    def select_dates_and_files(self, dirread, string_, date_start, date_stop, i_date_s=-13, i_date_e=-3, dt_margin=8):
-        # set dt_margin to e.g. 32 when dealing with monthly data, or 8 when dealing with weekly data
-        yr0 = date_start.year
+    def select_files(self, dirread:str, string_:str, date_start:date, date_stop:date, dt_margin=8):
 
-        time_start = date_start - timedelta(days=dt_margin)
-        time_end = date_stop + timedelta(days=dt_margin)
-        yrEnd = time_end.year
+        time_start = pd.Timestamp(date_start - timedelta(days=dt_margin))
+        time_end = pd.Timestamp(date_stop + timedelta(days=dt_margin))
 
-        ragged_files = [glob(dirread + string_ % (yr0+i)) for i in range(-1, yrEnd-yr0+1)]
-        possible_files = []
-
-        for i in range(len(ragged_files)):
-            for file_ in ragged_files[i]:
-                possible_files.append(file_)
-
-        possible_files = sorted(possible_files)
-
-        indices_use = []
+        files = os.listdir(dirread)
+        selected_files = []
         dates = []
-        for i1, file_ in enumerate(possible_files):
-            str_date = os.path.basename(file_)[i_date_s:i_date_e]
-            date = np.datetime64(str_date)
+        for file in files:
+            match_ = re.search(rf'{string_}_(\d{{4}}-\d{{2}}-\d{{2}})\.nc', file)
+            if match_:
+                str_date = match_.group(1)
+                date = pd.Timestamp(str_date)
+                if (date >= time_start) and (date <= time_end):
+                    selected_files.append(file)
+                    dates.append(date)
 
-            if date.astype('datetime64[D]') > time_start and date.astype('datetime64[D]') < time_end:
-                indices_use.append(i1)
-                dates.append(date)
-
-        files_use = list(possible_files[i] for i in indices_use)
-        return np.array(dates), files_use
+        files_and_dates = pd.Series(data=np.array(selected_files, dtype=str), index=pd.to_datetime(dates))
+        files_and_dates = files_and_dates.sort_index()
+                    
+        return files_and_dates
     
-    def load_data(self):
-        ds_list = []
-        for ii, date in enumerate(self.phys_dates):
-            ds_T = xr.open_dataset(self.T_files[ii])
-            ds_S = xr.open_dataset(self.S_files[ii])
+    def get_bgc_files(self):
+        return self.bgc_files
+    
+    def get_bgc_dates(self):
+        return self.bgc_files.index.values
+    
+    def get_phys_files(self):
+        return self.T_files, self.S_files
+
+        # indices_use = []
+        # dates = []
+        # for i1, file_ in enumerate(possible_files):
+        #     str_date = os.path.basename(file_)[i_date_s:i_date_e]
+        #     date = date(str_date)
+
+        #     if date.astype('datetime64[D]') > time_start and date.astype('datetime64[D]') < time_end:
+        #         indices_use.append(i1)
+        #         dates.append(date)
+
+        # files_use = list(possible_files[i] for i in indices_use)
+        # return np.array(dates), files_use
+    
+    def aggregate(self, bgc_date):
+        def preprocess(ds):
+            return ds.expand_dims({'time': [ds.time_counter.values]})
+
+        start = bgc_date - 3*self.day
+        stop = bgc_date + 3*self.day
+        date_range = pd.date_range(start=start, end=stop, freq=self.day)
+
+        T_files = self.T_files.loc[date_range].to_list()
+        S_files = self.S_files.loc[date_range].to_list()
+
+        ds_T = xr.open_mfdataset([f"{self.dir_phys}{file}" for file in T_files], preprocess=preprocess, parallel=True)
+        ds_S = xr.open_mfdataset([f"{self.dir_phys}{file}" for file in S_files], preprocess=preprocess, parallel=True)
+
+        ds_T["vosaline"] = ds_S['vosaline']
+        #del ds_S
+
+        return ds_T.mean(dim='time')
+
+    # def aggregate(self, bgc_date):
+    #     ds_list = []
+    #     start = bgc_date - 3*self.day
+    #     stop = bgc_date + 3*self.day
+    #     date_range = pd.date_range(start=start, end=stop, freq=self.day)
+    #     for d in date_range:
+    #         if d not in self.T_files.index:
+    #             raise ValueError(f"No T file found for date {d} within the margin of {3*self.day} days around BGC date {bgc_date}.")
+    #         if d not in self.S_files.index:
+    #             raise ValueError(f"No S file found for date {d} within the margin of {3*self.day} days around BGC date {bgc_date}.")
             
-            ds_T["S"] = ds_S['vosaline']
-            ds_T = ds_T.expand_dims({'time': [ds_T.time_counter.values]})
-            ds_list.append(ds_T)    
+    #         ds_T = xr.open_dataset(f"{self.dir_phys}{self.T_files.loc[d]}")
+    #         ds_S = xr.open_dataset(f"{self.dir_phys}{self.S_files.loc[d]}")
+            
+    #         ds_T["S"] = ds_S['vosaline']
+    #         ds_T = ds_T.expand_dims({'time': [ds_T.time_counter.values]})
+    #         ds_list.append(ds_T)
 
-        return xr.concat(ds_list, dim='time')
+    #     ds_mean = xr.concat(ds_list, dim='time').mean(dim='time')
+    #     ds_mean = ds_mean.assign_coords(time_counter=bgc_date)
+ 
+    #     return ds_mean
+    
+    # # Method to load ALL the temperature and salinity files into one dataset, and add a time dimension.
+    # def load_data(self):
+    #     ds_list = []
+    #     for date in self.T_files.index.values:
+    #         ds_T = xr.open_dataset(f"{self.dir_phys}{self.T_files.loc[date]}")
+    #         ds_S = xr.open_dataset(f"{self.dir_phys}{self.S_files.loc[date]}")
+            
+    #         ds_T["S"] = ds_S['vosaline']
+    #         ds_T = ds_T.expand_dims({'time': [ds_T.time_counter.values]})
+    #         ds_list.append(ds_T)    
 
-    def aggregate(self, data, time_window=7):
-        return data.rolling(time={"time": time_window}, center=True).mean().dropna(dim="time", how="all")
+    #     return xr.concat(ds_list, dim='time')
+
+    # def aggregate(self, data, time_window=7):
+    #     return data.rolling(time={"time": time_window}, center=True).mean().dropna(dim="time", how="all")
+    
+    def check_aggregate(self, data):
+        check = data.time == self.bgc_dates
+        if check.all():
+            print("Dates in aggregated data set match BGC dates.")
+        else:
+            raise ValueError("Dates in aggregated data set do not match BGC dates.")
 
 # def plot_field(ax, ds, var_name):
 #     lon = ds['nav_lon'].values
@@ -274,10 +340,12 @@ class TemporalAggregator:
 
 #     return mesh
 
+#----------------------------------------------------------------------------------------------------------------------
+## Test spatial regridding 
 
-ocean_mesh = xr.open_dataset("/storage/shared/oceanparcels/input_data/MOi/domain_ORCA0083-N006/PSY4V3R1_mesh_hgr.nc")
-bgc_mesh = xr.open_dataset("/storage/shared/oceanparcels/input_data/MOi/domain_ORCA025-N006/mesh_hgr_PSY4V3_deg.nc")
-phys_data = xr.open_dataset("/storage/shared/oceanparcels/input_data/MOi/GLO12/psy4v3r1-daily_T_2020-07-04.nc")
+# ocean_mesh = xr.open_dataset("/storage/shared/oceanparcels/input_data/MOi/domain_ORCA0083-N006/PSY4V3R1_mesh_hgr.nc")
+# bgc_mesh = xr.open_dataset("/storage/shared/oceanparcels/input_data/MOi/domain_ORCA025-N006/mesh_hgr_PSY4V3_deg.nc")
+# phys_data = xr.open_dataset("/storage/shared/oceanparcels/input_data/MOi/GLO12/psy4v3r1-daily_T_2020-07-04.nc")
 
 # # Testing: make input grids and data smaller
 # bounds = [-3, 9, 67.5, 71.5]
@@ -286,7 +354,7 @@ phys_data = xr.open_dataset("/storage/shared/oceanparcels/input_data/MOi/GLO12/p
 # data_regridded = rgdr.regrid(phys_data, "votemper", check_lon_lat=True)
 
 #----------------------------------------------------------------------------------------------------------------------
-# Plot data before regridding 
+## Plot data before regridding 
 # fig, axes = plt.subplots(1, 1, figsize=(12, 6))
 # plot_field(axes, phys_data.isel(deptht=0), "votemper")
 # axes.set_title('Original Data (Ocean Mesh)')
@@ -319,4 +387,27 @@ phys_data = xr.open_dataset("/storage/shared/oceanparcels/input_data/MOi/GLO12/p
 # fig.tight_layout()
 # fig.savefig("/nethome/6281281/Thesis/DataExploration/Source/regrid_test.png")
 
+#----------------------------------------------------------------------------------------------------------------------
+## Test temporal aggregation
+phys_folder = '/storage/shared/oceanparcels/input_data/MOi/GLO12/'
+bgc_folder = '/storage/shared/oceanparcels/input_data/MOi/biomer4v2r1/'
+output_folder = "/nethome/6281281/Thesis/Data/"
 
+date_start = date(2020, 1, 1)
+sim_time = timedelta(days=60)
+
+ta = TemporalAggregator(phys_folder, bgc_folder, date_start, sim_time)
+
+dates_bgc = ta.get_bgc_dates()
+ds = ta.aggregate(dates_bgc[0])
+print(ds)
+ds["votemper"].to_netcdf(f"{output_folder}test_time_agg.nc")
+
+# Test aggregate on a custom dataset with two dates. 
+#ds1 = xr.open_dataset(f"{bgc_folder}biomer4v2r1-weekly_zoo2_2020-01-04.nc")
+#ds2 = xr.open_dataset(f"{bgc_folder}biomer4v2r1-weekly_zoo2_2020-01-11.nc")
+# ds1 = ds1.expand_dims({'time': [ds1.time_counter.values]})
+# ds2 = ds2.expand_dims({'time': [ds2.time_counter.values]})
+# ds = xr.concat([ds1, ds2], dim='time')
+# ds_agg = ta.aggregate(ds, time_window=7)
+# ta.check_aggregate(ds_agg)
