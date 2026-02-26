@@ -22,6 +22,11 @@ class Regridder:
         self.ind_in = kwargs.get("indices_in", None)
         self.ind_out = kwargs.get("indices_out", None)
 
+        # Optionally remove dimensions (e.g. time, depth) )
+        remove_dims = kwargs.get("remove_dims", [])
+        mesh_in = Regridder.remove_dims(mesh_in, remove_dims)
+        mesh_out = Regridder.remove_dims(mesh_out, remove_dims)
+
         # User should provide either area or indices, but not both.
         if self.area is None: 
             if (self.ind_in is None) or (self.ind_out is None):
@@ -37,11 +42,6 @@ class Regridder:
             # Get start and end indices of the center points (t-points) for the input and output meshes
             self.ind_in = Regridder.get_area_indices(mesh_in, "glamt", "gphit", self.area)
             self.ind_out = Regridder.get_area_indices(mesh_out, "glamt", "gphit", self.area)
-
-        # Optionally remove dimensions (e.g. time, depth) )
-        remove_dims = kwargs.get("remove_dims", [])
-        mesh_in = Regridder.remove_dims(mesh_in, remove_dims)
-        mesh_out = Regridder.remove_dims(mesh_out, remove_dims)
 
         # Optionally set depth levels based on wfiles. 
         self.depth_grid = kwargs.get("depth_grid", None)
@@ -81,7 +81,6 @@ class Regridder:
             mask_lon = (data[x_coord] >= lon_min) & (data[x_coord] <= lon_max)
             mask = mask_lat & mask_lon
 
-
             # Only select indices where mask is True
             y_idx, x_idx = np.where(mask)
             if len(y_idx) == 0 or len(x_idx) == 0:
@@ -115,12 +114,22 @@ class Regridder:
     
     @classmethod
     def prepare_grid(cls, ds, indices, depth_grid=None):
+        # Note that the indices "start" at the t-points. Hence we need f-points starting at x_min-1 and y_min-1 to ensure that the 
+        # t-points are contained within the f-points. Moreover, we want x_max and y_max to be included, so we need to select until 
+        # x_max+1 and y_max+1.
         coords = dict(
                     lon_b=(["y_b", "x_b"], ds.glamf.values[indices["y_min"]-1:indices["y_max"]+1, indices["x_min"]-1:indices["x_max"]+1]),
                     lat_b=(["y_b", "x_b"], ds.gphif.values[indices["y_min"]-1:indices["y_max"]+1, indices["x_min"]-1:indices["x_max"]+1]),
                     lon=(["y", "x"], ds.glamt.values[indices["y_min"]:indices["y_max"]+1, indices["x_min"]:indices["x_max"]+1]),
                     lat=(["y", "x"], ds.gphit.values[indices["y_min"]:indices["y_max"]+1, indices["x_min"]:indices["x_max"]+1]),
                 )
+        
+        # coords = dict(
+        #             lon_b=(["y_b", "x_b"], ds.glamf.values[indices["y_min"]:indices["y_max"]+1, indices["x_min"]-1:indices["x_max"]+1]),
+        #             lat_b=(["y_b", "x_b"], ds.gphif.values[indices["y_min"]:indices["y_max"]+1, indices["x_min"]-1:indices["x_max"]+1]),
+        #             lon=(["y", "x"], ds.glamt.values[indices["y_min"]:indices["y_max"], indices["x_min"]:indices["x_max"]]),
+        #             lat=(["y", "x"], ds.gphit.values[indices["y_min"]:indices["y_max"], indices["x_min"]:indices["x_max"]]),
+        #         )
         
         if depth_grid is not None:
             coords["deptht"] = (["deptht"], depth_grid.deptht.values)
@@ -234,19 +243,6 @@ class TemporalAggregator:
     
     def get_phys_files(self):
         return self.T_files, self.S_files
-
-        # indices_use = []
-        # dates = []
-        # for i1, file_ in enumerate(possible_files):
-        #     str_date = os.path.basename(file_)[i_date_s:i_date_e]
-        #     date = date(str_date)
-
-        #     if date.astype('datetime64[D]') > time_start and date.astype('datetime64[D]') < time_end:
-        #         indices_use.append(i1)
-        #         dates.append(date)
-
-        # files_use = list(possible_files[i] for i in indices_use)
-        # return np.array(dates), files_use
     
     def aggregate(self, bgc_date):
         def preprocess(ds):
@@ -267,44 +263,6 @@ class TemporalAggregator:
 
         return ds_T.mean(dim='time')
 
-    # def aggregate(self, bgc_date):
-    #     ds_list = []
-    #     start = bgc_date - 3*self.day
-    #     stop = bgc_date + 3*self.day
-    #     date_range = pd.date_range(start=start, end=stop, freq=self.day)
-    #     for d in date_range:
-    #         if d not in self.T_files.index:
-    #             raise ValueError(f"No T file found for date {d} within the margin of {3*self.day} days around BGC date {bgc_date}.")
-    #         if d not in self.S_files.index:
-    #             raise ValueError(f"No S file found for date {d} within the margin of {3*self.day} days around BGC date {bgc_date}.")
-            
-    #         ds_T = xr.open_dataset(f"{self.dir_phys}{self.T_files.loc[d]}")
-    #         ds_S = xr.open_dataset(f"{self.dir_phys}{self.S_files.loc[d]}")
-            
-    #         ds_T["S"] = ds_S['vosaline']
-    #         ds_T = ds_T.expand_dims({'time': [ds_T.time_counter.values]})
-    #         ds_list.append(ds_T)
-
-    #     ds_mean = xr.concat(ds_list, dim='time').mean(dim='time')
-    #     ds_mean = ds_mean.assign_coords(time_counter=bgc_date)
- 
-    #     return ds_mean
-    
-    # # Method to load ALL the temperature and salinity files into one dataset, and add a time dimension.
-    # def load_data(self):
-    #     ds_list = []
-    #     for date in self.T_files.index.values:
-    #         ds_T = xr.open_dataset(f"{self.dir_phys}{self.T_files.loc[date]}")
-    #         ds_S = xr.open_dataset(f"{self.dir_phys}{self.S_files.loc[date]}")
-            
-    #         ds_T["S"] = ds_S['vosaline']
-    #         ds_T = ds_T.expand_dims({'time': [ds_T.time_counter.values]})
-    #         ds_list.append(ds_T)    
-
-    #     return xr.concat(ds_list, dim='time')
-
-    # def aggregate(self, data, time_window=7):
-    #     return data.rolling(time={"time": time_window}, center=True).mean().dropna(dim="time", how="all")
     
     def check_aggregate(self, data):
         check = data.time == self.bgc_dates
@@ -313,6 +271,10 @@ class TemporalAggregator:
         else:
             raise ValueError("Dates in aggregated data set do not match BGC dates.")
 
+
+
+#----------------------------------------------------------------------------------------------------------------------
+## Test spatial regridding 
 # def plot_field(ax, ds, var_name):
 #     lon = ds['nav_lon'].values
 #     lat = ds['nav_lat'].values
@@ -340,18 +302,25 @@ class TemporalAggregator:
 
 #     return mesh
 
-#----------------------------------------------------------------------------------------------------------------------
-## Test spatial regridding 
+ocean_mesh = xr.open_dataset("/storage/shared/oceanparcels/input_data/MOi/domain_ORCA0083-N006/PSY4V3R1_mesh_hgr.nc")
+bgc_mesh = xr.open_dataset("/storage/shared/oceanparcels/input_data/MOi/domain_ORCA025-N006/mesh_hgr_PSY4V3_deg.nc")
+phys_data = xr.open_dataset("/storage/shared/oceanparcels/input_data/MOi/GLO12/psy4v3r1-daily_T_2020-07-04.nc")
 
-# ocean_mesh = xr.open_dataset("/storage/shared/oceanparcels/input_data/MOi/domain_ORCA0083-N006/PSY4V3R1_mesh_hgr.nc")
-# bgc_mesh = xr.open_dataset("/storage/shared/oceanparcels/input_data/MOi/domain_ORCA025-N006/mesh_hgr_PSY4V3_deg.nc")
-# phys_data = xr.open_dataset("/storage/shared/oceanparcels/input_data/MOi/GLO12/psy4v3r1-daily_T_2020-07-04.nc")
+## Test based on area selection
+# area = [-3, 9, 67.5, 71.5]
 
-# # Testing: make input grids and data smaller
-# bounds = [-3, 9, 67.5, 71.5]
-
-# rgdr = Regridder(ocean_mesh, bgc_mesh, depth_grid = phys_data.deptht, bounds=bounds, check_boundaries=True, remove_dims=["t", "z"])
+# rgdr = Regridder(ocean_mesh, bgc_mesh, depth_grid = phys_data.deptht, area=area, check_boundaries=True, remove_dims=["t", "z"])
 # data_regridded = rgdr.regrid(phys_data, "votemper", check_lon_lat=True)
+
+## Test based on index selection
+bgc_indices = {'lat': range(800,1022),
+                'lon': range(1000,1350)}
+
+phys_indices = {'lat': range(2400, 3059),
+                'lon': range(3000, 4000)}
+
+rgdr = Regridder(ocean_mesh, bgc_mesh, depth_grid = phys_data.deptht, indices_in=phys_indices, indices_out=bgc_indices, check_boundaries=True, remove_dims=["t", "z"])
+data_regridded = rgdr.regrid(phys_data, "votemper", check_lon_lat=True)
 
 #----------------------------------------------------------------------------------------------------------------------
 ## Plot data before regridding 
@@ -389,25 +358,17 @@ class TemporalAggregator:
 
 #----------------------------------------------------------------------------------------------------------------------
 ## Test temporal aggregation
-phys_folder = '/storage/shared/oceanparcels/input_data/MOi/GLO12/'
-bgc_folder = '/storage/shared/oceanparcels/input_data/MOi/biomer4v2r1/'
-output_folder = "/nethome/6281281/Thesis/Data/"
+# phys_folder = '/storage/shared/oceanparcels/input_data/MOi/GLO12/'
+# bgc_folder = '/storage/shared/oceanparcels/input_data/MOi/biomer4v2r1/'
+# output_folder = "/nethome/6281281/Thesis/Data/"
 
-date_start = date(2020, 1, 1)
-sim_time = timedelta(days=60)
+# date_start = date(2020, 1, 1)
+# sim_time = timedelta(days=60)
 
-ta = TemporalAggregator(phys_folder, bgc_folder, date_start, sim_time)
+# ta = TemporalAggregator(phys_folder, bgc_folder, date_start, sim_time)
 
-dates_bgc = ta.get_bgc_dates()
-ds = ta.aggregate(dates_bgc[0])
-print(ds)
-ds["votemper"].to_netcdf(f"{output_folder}test_time_agg.nc")
+# dates_bgc = ta.get_bgc_dates()
+# ds = ta.aggregate(dates_bgc[0])
+# print(ds)
+# ds["votemper"].to_netcdf(f"{output_folder}test_time_agg.nc")
 
-# Test aggregate on a custom dataset with two dates. 
-#ds1 = xr.open_dataset(f"{bgc_folder}biomer4v2r1-weekly_zoo2_2020-01-04.nc")
-#ds2 = xr.open_dataset(f"{bgc_folder}biomer4v2r1-weekly_zoo2_2020-01-11.nc")
-# ds1 = ds1.expand_dims({'time': [ds1.time_counter.values]})
-# ds2 = ds2.expand_dims({'time': [ds2.time_counter.values]})
-# ds = xr.concat([ds1, ds2], dim='time')
-# ds_agg = ta.aggregate(ds, time_window=7)
-# ta.check_aggregate(ds_agg)
