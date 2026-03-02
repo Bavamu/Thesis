@@ -2,11 +2,11 @@
 #
 #SBATCH -J regrid
 #SBATCH -p normal
-#SBATCH -w node06
+#SBATCH -w node05
 #SBATCH -t 3-00:00:00
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=16
-#SBATCH --mem-per-cpu=8G
+#SBATCH --cpus-per-task=32
+#SBATCH --mem-per-cpu=5G
 #SBATCH -o /nethome/6281281/Thesis/regrid.%j.o
 #SBATCH -e /nethome/6281281/Thesis/regrid.%j.e
 

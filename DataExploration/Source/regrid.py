@@ -12,10 +12,12 @@ from glob import glob
 from datetime import datetime, date, timedelta
 import os
 
-import sys
-sys.path.insert(1, '/nethome/6281281/Thesis/')
 
-#from functions import load_field_data
+
+# DELETE: only used for testing purposes
+# import sys
+# sys.path.insert(1, '/nethome/6281281/Thesis/')
+#from functions import select_area_fields
 
 class Regridder:
     """
@@ -43,10 +45,7 @@ class Regridder:
         self.depth_grid = kwargs.get("depth_grid", None)
 
         self.mesh_in = Regridder.prepare_grid(mesh_in, self.ind_in, depth_grid=self.depth_grid)
-        self.mesh_out = Regridder.prepare_grid(mesh_out, self.ind_out, depth_grid=self.depth_grid)
-
-        # self.mesh_in = Regridder.prepare_grid(mesh_in, self.ind_in)
-        # self.mesh_out = Regridder.prepare_grid(mesh_out, self.ind_out)
+        self.mesh_out = Regridder.prepare_grid(mesh_out, self.ind_out, depth_grid=self.depth_grid)       
 
         check_boundaries = kwargs.get("check", False)
         if check_boundaries:
@@ -56,7 +55,12 @@ class Regridder:
         if self.check_aggregate: 
             self.check_aggregate()
 
-        self.regridder = xe.Regridder(self.mesh_in, self.mesh_out, "conservative", ignore_degenerate=True)
+        # Optionally run regridding in parallel. 
+        self.parallel = kwargs.get("parallel", False)
+
+        self.regridder = xe.Regridder(self.mesh_in, self.mesh_out, "conservative", 
+                                      ignore_degenerate=True,
+                                      parallel=self.parallel)
         
     @classmethod
     def remove_dims(cls, ds:xr.Dataset, remove_dims:list):
@@ -279,11 +283,13 @@ class Regridder:
         return x, y
 
 class TemporalAggregator:
-    def __init__(self, dir_phys, dir_bgc, date_start, dt_sim):
+    def __init__(self, dir_phys, dir_bgc, date_start, dt_sim, parallel=True):
         self.dir_phys = dir_phys
         self.dir_bgc = dir_bgc
         self.date_start = date_start
         self.date_stop = date_start + dt_sim
+
+        self.parallel = parallel # Whether to use parallel processing when opening multiple files with xarray.
 
         self.day = pd.Timedelta(days=1)
 
@@ -320,13 +326,21 @@ class TemporalAggregator:
         return self.bgc_files
     
     def get_bgc_dates(self):
-        return self.bgc_files.index.values
+        return self.bgc_files.index.values # this is a numpy array of type datetime64[ns]
     
     def get_phys_files(self):
         return self.T_files, self.S_files
     
-    def aggregate(self, bgc_date):
+    def get_phys_dates(self):
+        return self.T_files.index.values # this is a numpy array of type datetime64[ns]
+
+    # Method to load the physical data files corresponding to a particular BGC date.
+    def load_files(self, bgc_date:pd.Timestamp):
         def preprocess(ds):
+            # DELETE: For testing purposes, we select only a small area
+            #------------------------
+            # ds = select_area_fields(ds, [0, 3, 69, 70])
+            #------------------------
             return ds.expand_dims({'time': [ds.time_counter.values]})
 
         start = bgc_date - 3*self.day
@@ -336,22 +350,70 @@ class TemporalAggregator:
         T_files = self.T_files.loc[date_range].to_list()
         S_files = self.S_files.loc[date_range].to_list()
 
-        ds_T = xr.open_mfdataset([f"{self.dir_phys}{file}" for file in T_files], preprocess=preprocess, parallel=True)
-        ds_S = xr.open_mfdataset([f"{self.dir_phys}{file}" for file in S_files], preprocess=preprocess, parallel=True)
+        ds = xr.open_mfdataset([f"{self.dir_phys}{file}" for file in T_files], preprocess=preprocess, parallel=self.parallel)
+        ds_S = xr.open_mfdataset([f"{self.dir_phys}{file}" for file in S_files], preprocess=preprocess, parallel=self.parallel)
 
-        ds_T["vosaline"] = ds_S['vosaline']
-        #del ds_S
-
-        return ds_T.mean(dim='time')
-
+        ds["vosaline"] = ds_S['vosaline']
+        return ds
     
+    def aggregate(self, ds, bgc_date:pd.Timestamp):
+        ds = ds.mean(dim='time')
+        return ds.assign_coords(time_counter=bgc_date)
+    
+    def load_and_aggregate(self, bgc_date:pd.Timestamp):
+        ds = self.load_files(bgc_date)
+        ds = self.aggregate(ds, bgc_date)
+        return ds
+    
+    def test_time_aggregate(self, var_name:str, ind_x:int, ind_y:int, ind_depth:int, output_folder:str):
+        values_agg = np.zeros(len(self.bgc_files))
+        values_original = np.zeros(len(self.T_files))
+
+        for i, date in enumerate(self.get_bgc_dates()):
+            ds = self.load_files(date)
+            ds_agg = self.aggregate(ds, date)
+            # Store aggregated values
+            values_agg[i] = ds_agg[var_name].isel(x=ind_x, y=ind_y, deptht=ind_depth).values
+            values_original[i] = ds[var_name].isel(x=ind_x, y=ind_y, deptht=ind_depth).values
+
+        df_agg = pd.DataFrame({"time": self.get_bgc_dates(), "value": values_agg})
+        df_original = pd.DataFrame({"time": self.get_phys_dates(), "value": values_original})
+
+        df_agg.to_csv(f"{output_folder}test_time_aggregated_values.csv", index=False)
+        df_original.to_csv(f"{output_folder}test_original_values.csv", index=False)
+    
+    # def plot_time_aggregate(self, ax, var_name, ind_x, ind_y, ind_depth):
+    #     values_agg = []
+    #     values_phys = []
+
+    #     for i, date in enumerate(self.bgc_dates):
+    #         ds = self.load_files(date)
+    #         ds_agg = ds.mean(dim='time')
+
+    #         values_agg.append(ds_agg[var_name].isel(x=ind_x, y=ind_y, deptht=ind_depth).values)
+    #         values_phys.append(ds[var_name].isel(x=ind_x, y=ind_y, deptht=ind_depth).values)
+
+    #     values_agg = np.concatenate(values_agg) if type(values_agg[0]) == np.ndarray else np.array(values_agg)
+    #     values_phys = np.concatenate(values_phys) 
+
+    #     ax.scatter(self.bgc_dates, values_agg, label="Time-aggregated")
+    #     ax.scatter(self.phys_dates, values_phys, label="Original")
+
+    #     ax.set_xlabel("Time")
+    #     ax.set_ylabel(var_name)
+    #     ax.tick_params(axis='x', rotation=45)
+    #     ax.legend()
+
+    # # Method to give time aggregated physical data sets the same dimensions, coordinates and variables as the BGC data sets. 
+    # def post_process(self, ds, date_start, date_end):
+    #     ds = ds.expand_dims({'time': [date_start]})
+
     def check_aggregate(self, data):
         check = data.time == self.bgc_dates
         if check.all():
             print("Dates in aggregated data set match BGC dates.")
         else:
             raise ValueError("Dates in aggregated data set do not match BGC dates.")
-
 
 
 #----------------------------------------------------------------------------------------------------------------------
@@ -383,9 +445,9 @@ class TemporalAggregator:
 
 #     return mesh
 
-ocean_mesh = xr.open_dataset("/storage/shared/oceanparcels/input_data/MOi/domain_ORCA0083-N006/PSY4V3R1_mesh_hgr.nc")
-bgc_mesh = xr.open_dataset("/storage/shared/oceanparcels/input_data/MOi/domain_ORCA025-N006/mesh_hgr_PSY4V3_deg.nc")
-phys_data = xr.open_dataset("/storage/shared/oceanparcels/input_data/MOi/GLO12/psy4v3r1-daily_T_2020-07-04.nc")
+# ocean_mesh = xr.open_dataset("/storage/shared/oceanparcels/input_data/MOi/domain_ORCA0083-N006/PSY4V3R1_mesh_hgr.nc")
+# bgc_mesh = xr.open_dataset("/storage/shared/oceanparcels/input_data/MOi/domain_ORCA025-N006/mesh_hgr_PSY4V3_deg.nc")
+# phys_data = xr.open_dataset("/storage/shared/oceanparcels/input_data/MOi/GLO12/psy4v3r1-daily_T_2020-07-04.nc")
 
 
 ## Test based on index selection
@@ -397,50 +459,17 @@ phys_data = xr.open_dataset("/storage/shared/oceanparcels/input_data/MOi/GLO12/p
 #                 'lon': range(3000, 4000)}
 
 ## Adjusted indices to get more overlap between grids
-bgc_indices = {'lat': range(800,1021),
-                'lon': range(1000,1334)}
+# bgc_indices = {'lat': range(800,1021),
+#                 'lon': range(1000,1334)}
 
-phys_indices = {'lat': range(2396, 3059),
-                'lon': range(2997, 3999)}
+# phys_indices = {'lat': range(2396, 3059),
+#                 'lon': range(2997, 3999)}
 
-rgdr = Regridder(ocean_mesh, bgc_mesh, depth_grid = phys_data.deptht, indices_in=phys_indices, indices_out=bgc_indices,  remove_dims=["t", "z"], check_boundaries=True, check_aggregate=True)
+# rgdr = Regridder(ocean_mesh, bgc_mesh, depth_grid = phys_data.deptht, indices_in=phys_indices, indices_out=bgc_indices,  remove_dims=["t", "z"], check_boundaries=True, check_aggregate=True)
 # fig, axs = rgdr.plot_lower_left_and_upper_right_corners() 
 # fig.savefig("/nethome/6281281/Thesis/DataExploration/Source/regrid_corners.png")
-data_regridded = rgdr.regrid(phys_data, "votemper", check_lon_lat=True)
+# data_regridded = rgdr.regrid(phys_data, "votemper", check_lon_lat=True)
 
-#----------------------------------------------------------------------------------------------------------------------
-## Plot data before regridding 
-# fig, axes = plt.subplots(1, 1, figsize=(12, 6))
-# plot_field(axes, phys_data.isel(deptht=0), "votemper")
-# axes.set_title('Original Data (Ocean Mesh)')
-# fig.tight_layout()
-# fig.savefig("/nethome/6281281/Thesis/DataExploration/Source/regrid_input.png")
-
-# # Plot grid points
-# fig, axes = plt.subplots(1, 2, figsize=(12, 6))
-# axes[0].scatter(ocean_mesh.glamf.values.flatten(), ocean_mesh.gphif.values.flatten(), s=1, color='blue', label='Ocean Mesh')
-# axes[1].scatter(bgc_mesh.glamf.values.flatten(), bgc_mesh.gphif.values.flatten(), s=1, color='blue', label='BGC Mesh')
-# fig.savefig("/nethome/6281281/Thesis/DataExploration/Source/regrid_grids.png")
-
-#print(phys_data["votemper"].values)
-
-# print(ocean_mesh["nav_lon"].min().values)
-# print(ocean_mesh["nav_lon"].max().values)
-# print(ocean_mesh["nav_lon"].values)
-#print(select_area_grids(ocean_mesh.isel(t=0), bounds)["glamf"].values)
-
-#phys_data_regrid = regrid(ocean_mesh, bgc_mesh, phys_data.isel(deptht=0), "votemper")
-
-#print(phys_data_regrid["data"].values)
-
-## Plot to check if regridding worked
-# fig, axes = plt.subplots(1, 2, figsize=(12, 6))
-# plot_field(axes[0], phys_data.isel(deptht=0), "votemper")
-# axes[0].set_title('Original Data (Ocean Mesh)')
-# plot_field(axes[1], phys_data_regrid, "data")
-# axes[1].set_title('Regridded Data (BGC Mesh)')
-# fig.tight_layout()
-# fig.savefig("/nethome/6281281/Thesis/DataExploration/Source/regrid_test.png")
 
 #----------------------------------------------------------------------------------------------------------------------
 ## Test temporal aggregation
@@ -449,12 +478,24 @@ data_regridded = rgdr.regrid(phys_data, "votemper", check_lon_lat=True)
 # output_folder = "/nethome/6281281/Thesis/Data/"
 
 # date_start = date(2020, 1, 1)
-# sim_time = timedelta(days=60)
+# sim_time = timedelta(days=1)
 
-# ta = TemporalAggregator(phys_folder, bgc_folder, date_start, sim_time)
+## Test for one date
+#ta = TemporalAggregator(phys_folder, bgc_folder, date_start, sim_time, parallel=False)
 
 # dates_bgc = ta.get_bgc_dates()
-# ds = ta.aggregate(dates_bgc[0])
+# date_ = dates_bgc[0]
+# ds = ta.aggregate(date_)
 # print(ds)
-# ds["votemper"].to_netcdf(f"{output_folder}test_time_agg.nc")
+#ds["votemper"].to_netcdf(f"{output_folder}test_time_agg.nc")
 
+## Test for full range of dates
+# ta = TemporalAggregator(phys_folder, bgc_folder, date_start, sim_time, parallel=True)
+
+# dates_bgc = ta.get_bgc_dates()
+# for date_ in dates_bgc:
+#     ds = ta.aggregate(date_)
+#     #print(ds)
+#     ds["votemper"].to_netcdf(f"{output_folder}test_T_{pd.to_datetime(date_).strftime('%Y-%m-%d')}.nc")
+
+# ta.test_time_aggregate("votemper", 10, 10, 10, output_folder)
