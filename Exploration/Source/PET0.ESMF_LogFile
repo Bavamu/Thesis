@@ -1,0 +1,54 @@
+20260217 103630.886 ERROR            PET0 ~~~~~~~~~~~~~~~~~~~~ Degenerate Element Detected ~~~~~~~~~~~~~~~~~~~~
+20260217 103630.887 ERROR            PET0   degenerate elem. id=13111938
+20260217 103630.887 ERROR            PET0 
+20260217 103630.887 ERROR            PET0   degenerate elem. coords (lon [-180 to 180], lat [-90 to 90]) (x,y,z)
+20260217 103630.887 ERROR            PET0   -----------------------------------------------------------------
+20260217 103630.902 ERROR            PET0     0  (-107.001328,  65.761345)  (-0.120039, -0.392597, 0.911843)
+20260217 103630.902 ERROR            PET0     1  (-107.001328,  65.761345)  (-0.120039, -0.392597, 0.911843)
+20260217 103630.902 ERROR            PET0     2  (-107.001328,  65.771889)  (-0.119990, -0.392436, 0.911919)
+20260217 103630.902 ERROR            PET0     3  (-107.001328,  65.771889)  (-0.119990, -0.392436, 0.911919)
+20260217 103630.902 ERROR            PET0 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+20260217 103630.902 ERROR            PET0 ESMCI_Mesh_Regrid_Glue.C:270 ESMCI_regrid_create() Invalid argument  - - Src contains a cell that has corners close enough that the cell collapses to a line or point
+20260217 103631.056 ERROR            PET0 ESMCI_Mesh_Regrid_Glue.C:806 ESMCI_regrid_create() Invalid argument  - Internal subroutine call returned Error
+20260217 103631.057 ERROR            PET0 ESMCI_MeshCap.C:1681 MeshCap::regrid_create() Invalid argument  - Internal subroutine call returned Error
+20260217 103631.058 ERROR            PET0 ESMF_Regrid.F90:384 ESMF_RegridStore Invalid argument  - Internal subroutine call returned Error
+20260217 103631.058 ERROR            PET0 ESMF_FieldRegrid.F90:1225 ESMF_FieldRegridStoreNX Invalid argument  - Internal subroutine call returned Error
+20260217 103631.059 ERROR            PET0 ESMF_Field_C.F90:1137 f_esmf_regridstore Invalid argument  - Internal subroutine call returned Error
+20260217 103631.060 ERROR            PET0 ESMCI_Field.C:1468 ESMCI::Field::regridstore() Invalid argument  - Internal subroutine call returned Error
+20260217 103631.061 ERROR            PET0 ESMC_Field.C:449 ESMC_FieldRegridStore() Invalid argument  - Internal subroutine call returned Error
+20260217 104915.510 ERROR            PET0 ~~~~~~~~~~~~~~~~~~~~ Degenerate Element Detected ~~~~~~~~~~~~~~~~~~~~
+20260217 104915.510 ERROR            PET0   degenerate elem. id=13111938
+20260217 104915.510 ERROR            PET0 
+20260217 104915.510 ERROR            PET0   degenerate elem. coords (lon [-180 to 180], lat [-90 to 90]) (x,y,z)
+20260217 104915.510 ERROR            PET0   -----------------------------------------------------------------
+20260217 104915.510 ERROR            PET0     0  (-107.001328,  65.761345)  (-0.120039, -0.392597, 0.911843)
+20260217 104915.510 ERROR            PET0     1  (-107.001328,  65.761345)  (-0.120039, -0.392597, 0.911843)
+20260217 104915.510 ERROR            PET0     2  (-107.001328,  65.771889)  (-0.119990, -0.392436, 0.911919)
+20260217 104915.510 ERROR            PET0     3  (-107.001328,  65.771889)  (-0.119990, -0.392436, 0.911919)
+20260217 104915.510 ERROR            PET0 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+20260217 104915.510 ERROR            PET0 ESMCI_Mesh_Regrid_Glue.C:270 ESMCI_regrid_create() Invalid argument  - - Src contains a cell that has corners close enough that the cell collapses to a line or point
+20260217 104915.517 ERROR            PET0 ESMCI_Mesh_Regrid_Glue.C:806 ESMCI_regrid_create() Invalid argument  - Internal subroutine call returned Error
+20260217 104915.518 ERROR            PET0 ESMCI_MeshCap.C:1681 MeshCap::regrid_create() Invalid argument  - Internal subroutine call returned Error
+20260217 104915.519 ERROR            PET0 ESMF_Regrid.F90:384 ESMF_RegridStore Invalid argument  - Internal subroutine call returned Error
+20260217 104915.520 ERROR            PET0 ESMF_FieldRegrid.F90:1225 ESMF_FieldRegridStoreNX Invalid argument  - Internal subroutine call returned Error
+20260217 104915.521 ERROR            PET0 ESMF_Field_C.F90:1137 f_esmf_regridstore Invalid argument  - Internal subroutine call returned Error
+20260217 104915.522 ERROR            PET0 ESMCI_Field.C:1468 ESMCI::Field::regridstore() Invalid argument  - Internal subroutine call returned Error
+20260217 104915.522 ERROR            PET0 ESMC_Field.C:449 ESMC_FieldRegridStore() Invalid argument  - Internal subroutine call returned Error
+20260217 115242.759 ERROR            PET0 ~~~~~~~~~~~~~~~~~~~~ Degenerate Element Detected ~~~~~~~~~~~~~~~~~~~~
+20260217 115242.760 ERROR            PET0   degenerate elem. id=13111938
+20260217 115242.760 ERROR            PET0 
+20260217 115242.760 ERROR            PET0   degenerate elem. coords (lon [-180 to 180], lat [-90 to 90]) (x,y,z)
+20260217 115242.760 ERROR            PET0   -----------------------------------------------------------------
+20260217 115242.760 ERROR            PET0     0  (-107.001328,  65.761345)  (-0.120039, -0.392597, 0.911843)
+20260217 115242.760 ERROR            PET0     1  (-107.001328,  65.761345)  (-0.120039, -0.392597, 0.911843)
+20260217 115242.760 ERROR            PET0     2  (-107.001328,  65.771889)  (-0.119990, -0.392436, 0.911919)
+20260217 115242.760 ERROR            PET0     3  (-107.001328,  65.771889)  (-0.119990, -0.392436, 0.911919)
+20260217 115242.760 ERROR            PET0 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+20260217 115242.760 ERROR            PET0 ESMCI_Mesh_Regrid_Glue.C:270 ESMCI_regrid_create() Invalid argument  - - Src contains a cell that has corners close enough that the cell collapses to a line or point
+20260217 115242.761 ERROR            PET0 ESMCI_Mesh_Regrid_Glue.C:806 ESMCI_regrid_create() Invalid argument  - Internal subroutine call returned Error
+20260217 115242.762 ERROR            PET0 ESMCI_MeshCap.C:1681 MeshCap::regrid_create() Invalid argument  - Internal subroutine call returned Error
+20260217 115242.763 ERROR            PET0 ESMF_Regrid.F90:384 ESMF_RegridStore Invalid argument  - Internal subroutine call returned Error
+20260217 115242.764 ERROR            PET0 ESMF_FieldRegrid.F90:1225 ESMF_FieldRegridStoreNX Invalid argument  - Internal subroutine call returned Error
+20260217 115242.765 ERROR            PET0 ESMF_Field_C.F90:1137 f_esmf_regridstore Invalid argument  - Internal subroutine call returned Error
+20260217 115242.766 ERROR            PET0 ESMCI_Field.C:1468 ESMCI::Field::regridstore() Invalid argument  - Internal subroutine call returned Error
+20260217 115242.766 ERROR            PET0 ESMC_Field.C:449 ESMC_FieldRegridStore() Invalid argument  - Internal subroutine call returned Error

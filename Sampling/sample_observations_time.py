@@ -1,5 +1,3 @@
-## NOT TESTED. IF IT DOESN'T WORK, SWITCH BACK TO FOR-LOOP APPROACH. 
-import dask
 import dask.dataframe as dd
 import pandas as pd
 import xarray as xr
@@ -134,7 +132,8 @@ if __name__ == '__main__':
     ## Complete data preprocessing 
     # Real data
     load_folder = '/storage/shared/oceanparcels/output_data/data_Arjen/'
-    file_name = 'particles_2020-01-01.zarr'
+    #file_name = 'particles_2020-01-01.zarr'
+    file_name = "particles_regridded_S_and_T_2020-01-01.zarr"
     file_path = os.path.join(load_folder, file_name)
 
     #------------------------------------------------------------------------------------------------------
@@ -151,7 +150,7 @@ if __name__ == '__main__':
 
     sampler = observationSampler(ds)
     df_sampled = sampler.sample_observations()
-    df_sampled.to_parquet('/nethome/6281281/Thesis/Data/_obs_preprocessed_time_2020-01-01.parquet')
+    df_sampled.to_parquet('/nethome/6281281/Thesis/Data/obs_reg_preprocessed_time_2020-01-01.parquet')
 
 
     #df_sampled.visualize(filename='sample_observations_task_graph.svg')
