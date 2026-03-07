@@ -2,15 +2,14 @@
 #
 #SBATCH -J sample_trajectories
 #SBATCH -p normal
-#SBATCH -w node02
 #SBATCH -t 3-00:00:00
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem-per-cpu=20G
-#SBATCH -o /nethome/6281281/Thesis/sample_trajectories.%j.o
-#SBATCH -e /nethome/6281281/Thesis/sample_trajectories.%j.e
+#SBATCH -o /nethome/6281281/Thesis/Sampling/logs/sample_trajectories.%j.o
+#SBATCH -e /nethome/6281281/Thesis/Sampling/logs/sample_trajectories.%j.e
 
-cd /nethome/6281281/Thesis/
+cd /nethome/6281281/Thesis/Sampling/
 
 module load parcels-dev
 source "$(conda info --base)/etc/profile.d/conda.sh"
