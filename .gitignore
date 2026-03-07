@@ -1,11 +1,11 @@
 /Data
 /Parcels_tutorial
 /Parcels_simulations
-/Results
 /__pycache__
 /Classification/__pycache__
 *.jpg
 *.png
+*.gif
 *.txt
 *.e
 *.o
