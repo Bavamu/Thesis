@@ -13,12 +13,13 @@ from optuna.visualization.matplotlib import plot_slice
 import sys
 sys.path.insert(1, '/nethome/6281281/Thesis/Classification')
 from functions_ml import train_test_split, get_accuracy, saver, TemporalStratifiedKFold
+sys.path.insert(1, '/nethome/6281281/Thesis/')
+from functions import load_obs_dataset
 
 from xgboost import XGBClassifier
-from sklearn.model_selection import cross_val_score
+from sklearn.model_selection import cross_val_score, cross_validate
 from sklearn.metrics import log_loss
 from sklearn.model_selection import StratifiedKFold
-import psutil
 
 """
 In the optimize_hyperparameters function, the 'objective' in the param dictionary refers to the XGBoost model's internal loss 
@@ -40,10 +41,10 @@ def optimize_hyperparameters(X_train, y_train, X_test, y_test, **kwargs):
             'objective': 'multi:softprob',
             'num_class': 3,
             'eval_metric': 'mlogloss',
-            'max_depth': trial.suggest_int('max_depth', 3, 5),
-            'n_estimators': trial.suggest_int('n_estimators', 500, 3000),
-            'colsample_bytree': trial.suggest_float("colsample_bytree", 0.6, 1.0),
-            'eta': trial.suggest_float('eta', 0.01, 0.1),
+            'max_depth': 6,
+            'n_estimators': trial.suggest_int('n_estimators', 500, 5000),
+            'colsample_bytree': trial.suggest_float("colsample_bytree", 0.5, 1.0),
+            'eta': 0.01,
             'reg_lambda': trial.suggest_float("reg_lambda", 1, 20),
             "tree_method": "hist",  # use "gpu_hist" if available
             "n_jobs": n_jobs_boosting,
@@ -54,7 +55,13 @@ def optimize_hyperparameters(X_train, y_train, X_test, y_test, **kwargs):
         
         if cv:
             #score = -cross_val_score(clf, X_train, y_train, cv=cv_folds, scoring='neg_log_loss').mean() 
-            score = -cross_val_score(clf, X_train, y_train, cv=cv, scoring='neg_log_loss').mean()
+            # score = -cross_val_score(clf, X_train, y_train, cv=cv, scoring='neg_log_loss').mean()
+            #score = -cross_val_score(clf, X_train, y_train, cv=cv, scoring=['neg_log_loss', 'accuracy']).mean()
+
+            score_dict = cross_validate(clf, X_train, y_train, scoring=['neg_log_loss', 'accuracy'], cv=cv, n_jobs=n_jobs_boosting)
+            score = -score_dict['test_neg_log_loss'].mean()  # Use mean log loss across folds as optimization metric
+            acc = score_dict['test_accuracy'].mean()  # Get mean accuracy across folds for reference
+            trial.set_user_attr("cv_accuracy", acc)  # Store CV accuracy as user attribute in Optuna trial
         else: 
             clf.fit(
                     X_train, y_train,
@@ -62,6 +69,8 @@ def optimize_hyperparameters(X_train, y_train, X_test, y_test, **kwargs):
                 )
             proba = clf.predict_proba(X_test)
             score = log_loss(y_test, proba, labels=[0, 1, 2])
+            acc = get_accuracy(clf, X_test, y_test)
+            trial.set_user_attr("test_accuracy", acc)  # Store test accuracy as user attribute
         return score
 
     # Not specifying a sampler will result in default sample being used (TPE)
@@ -76,64 +85,51 @@ def optimize_hyperparameters(X_train, y_train, X_test, y_test, **kwargs):
 
 if __name__ == '__main__':
     ### Settings
-    cv_folds = 3
-    n_trials = 200 # Default is 200
-    random_state = 42 
-    n_jobs_boosting = 2
-    n_jobs_trials = 8
-    timeout = 72*3600  # in seconds
-    
-    ### Data preprocessing
+    test = False
 
-    #------------------------------------------------------------------------------------------------------
-    ## Preprocessed Parquet data loading
-    #------------------------------------------------------------------------------------------------------
+    ## Dataset 
+    regridded = False
+    sampling_strategy = 'equal class' # 'equal class' or 'equal class per time'
+    pca = False
 
-    # Real data (no time dataset)
-    # load_folder = '/nethome/6281281/Thesis/Data/'
-    # variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'Fe_big', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
-    # df = pd.read_parquet(os.path.join(load_folder, 'obs_preprocessed_noTime_2020-01-01.parquet'))
-    # train_test_ratio = (0.75, 0.25)
-    # X_train, X_val, Y_train, Y_val = train_test_split(df, train_test_ratio, variables)
-    # del df
-
-    # Real data (time dataset and temporal cv)
-    load_folder = '/nethome/6281281/Thesis/Data/'
-    file_name = 'obs_preprocessed_time_2020-01-01.parquet'
     variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'Fe_big', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
-    df = pd.read_parquet(os.path.join(load_folder, file_name))
+    #variables = ['conservative_temperature', 'absolute_salinity']
+
+    ## Machine learning
+    # Cross-validation
+    cv_folds = 4
+    cv_type = 'StratifiedKFold' # 'StratifiedKFold' or 'TemporalStratifiedKFold'
+
+    # Train-test split
     train_test_ratio = (0.75, 0.25)
-    X_train, X_val, Y_train, Y_val = train_test_split(df, train_test_ratio, variables)
-    del df
+    
+    # Optuna settings
+    n_trials = 50 # Default is 200
+    random_state = 42 
+    n_jobs_boosting = 32
+    n_jobs_trials = 1
+    timeout = 72*3600  # in seconds
 
-    # Real data (time dataset and temporal cv)
-    # load_folder = '/nethome/6281281/Thesis/Data/'
-    # file_name = 'obs_preprocessed_time_2020-01-01.parquet'
-    # variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'Fe_big', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
-    # df = pd.read_parquet(os.path.join(load_folder, file_name))
-    # train_test_ratio = [0.75, 0.25]
-    # X_train, X_val, Y_train, Y_val = TemporalStratifiedKFold.train_validation_split(df, ratios=train_test_ratio)
-    # del df
+    #------------------------------------------------------------------------------------------------------
+    ### Data preprocessing
+    ## Set cross-validator
+    if cv_type == 'StratifiedKFold':
+        cv = StratifiedKFold(n_splits=cv_folds, shuffle=True, random_state=random_state)
+    elif cv_type == 'TemporalStratifiedKFold':
+        cv = TemporalStratifiedKFold(n_splits=cv_folds, random_state=random_state)
 
-    # Test
-    # load_folder = '/nethome/6281281/Thesis/Data/'
-    # variables = ['conservative_temperature', 'absolute_salinity']
-    # df = pd.read_parquet(os.path.join(load_folder, 'obs_test_2020-01-01.parquet'))
-    # train_test_ratio = (0.75, 0.25)
-    # X_train, X_val, Y_train, Y_val = train_test_split(df, train_test_ratio, variables)    
+    df = load_obs_dataset(regrid=regridded, sampling_strategy=sampling_strategy, date="2020-01-01", pca=pca)
 
-    ## Setup cross validation
-    # Standard StratifiedKFold for cross-validation
-    cv = StratifiedKFold(n_splits=cv_folds, shuffle=True, random_state=random_state)
+    if test:
+        df = df.sample(n=100, random_state=random_state)
 
-    # Custom TemporalStratifiedKFold for cross-validation
-    # cv = TemporalStratifiedKFold(n_splits=cv_folds, random_state=random_state)
-    # cv.get_block_indices(X_train) 
+    X_train, X_val, Y_train, Y_val = train_test_split(df, train_test_ratio)
+    del df 
 
     #------------------------------------------------------------------------------------------------------
     ### Machine learning
-    results_classification_folder = '/nethome/6281281/Thesis/Results/Classification/' + file_name.split('.')[0] + '/'
-    Saver = saver(results_classification_folder, model_type='XGBoost')
+    # results_classification_folder = '/nethome/6281281/Thesis/Results/Classification/XGBoost/'
+    Saver = saver(model_type='XGBoost', regrid=regridded, sampling_strategy=sampling_strategy, pca=pca, test=test)
 
     study = optimize_hyperparameters(X_train[variables], Y_train, X_val[variables], Y_val, 
                                      n_trials=n_trials, 

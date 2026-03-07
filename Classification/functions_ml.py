@@ -13,9 +13,6 @@ n_jobs = int(os.environ.get("SLURM_CPUS_PER_TASK", 1))
 
 #------------------------------------------------------------------------------------------------------
 ## Functions for data preprocessing and train-test split
-
-
-
 # frac_peri and frac_core are fractions of observations in eddy periphery and core, with respect to all observations (N)
 def train_test_split_lazy(df_core, df_peri, df_out, ratios:list, var_list:list):
 
@@ -70,118 +67,6 @@ def load_preprocessed_data(folder_path:str):
 
 #------------------------------------------------------------------------------------------------------
 ## Functions for model training, hyperparameter tuning and validation
-
-# class timeBlock():
-#     def __init__(self, X:pd.DataFrame, y:pd.DataFrame, n_splits:int):
-#         self.obs_val = np.unique(X["obs"])
-#         self.n_obs = len(self.obs_val)
-#         #self.obs_split = np.random.permutation(self.obs_val)
-
-#         self.n_splits = n_splits
-#         self.n_samples_per_obs = len(X) // len(self.obs_val) # Assuming equal number of samples per obs
-#         self.split_size = self.n_samples_per_obs // self.n_splits
-
-#         self.index_table = self.get_index_table(X, y)
-        
-        
-#         print("")
-
-#     def get_index_table(self, X:pd.DataFrame, y: pd.DataFrame):
-#         table = np.zeros((self.n_obs, self.n_samples_per_obs//3, 3), dtype=int)
-#         for cl in range(3):
-#             df_class = X[y == cl]
-#             for i, obs in enumerate(self.obs_val):
-#                 table[i, :, cl] = df_class[df_class['obs'] == obs].index.values
-
-#         return table
-
-#     def get_split_indices(self):
-#         split_size = self.split_size // 3
-#         n_samples = self.n_samples_per_obs//3 
-
-#         i = 0
-#         while i < self.n_splits:
-#             start = i * split_size
-#             stop = start + split_size
-
-#             if stop < n_samples:
-#                 test_indices = self.index_table[:, start:stop].flatten()
-#                 train_indices = np.concatenate((self.index_table[:, :start].flatten(), self.index_table[:, stop:].flatten()))
-#             else:
-#                 test_indices = self.index_table[:, start:].flatten()
-#                 train_indices = self.index_table[:, :start].flatten()
-            
-#             yield train_indices, test_indices
-#             i += 1
-
-
-# class TemporalStratifiedKFold:
-#     def __init__(self, n_splits, block_size, random_state=42): 
-#         self.n_splits = n_splits
-#         self.random_state = random_state
-#         self.block_size = block_size # Block size in obs
-
-#         #n_obs = 481 # Number of observations per trajectory
-
-#         # Check whether input block size results in an integer number of time blocks. 
-#         # rest = n_obs % self.block_size
-#         # if rest != 0:
-#         #     print(f"Block size {self.block_size} does not result in an integer number of time blocks for 481 obs per trajectory. \n \
-#         #           {rest} observations are dropped.")
-
-#         # self.n_blocks = n_blocks
-#         # block_size = n_obs // self.n_blocks
-#         # self.block_boundaries = np.arange(0, 481, block_size)#.reshape((n_blocks, block_size)) # Block indices in obs
-
-#         # self.split_size = block_size // self.n_splits
-
-    
-
-#         # ## Observations in each fold should be random. Shuffle indices per time-block. 
-#         # # Generate permutation indices for each row
-#         # permutation_indices = np.array([np.random.permutation(self.block_size) for _ in range(n_blocks)], dtype=int)
-        
-#         # # Shuffle all rows based on the permutation indices
-#         # self.block_indices = self.block_indices[np.arange(0, n_blocks, 1, dtype=int)[:, np.newaxis], 
-#         #                         permutation_indices]
-        
-#     def create_time_blocks(self, X, y):
-#         obs = np.unique(X["obs"].values)
-#         # self.n_blocks = n_blocks
-#         # block_size = len(obs) // self.n_blocks
-#         block_boundaries = np.arange(0, len(obs) + self.block_size, self.block_size)
-#         n_blocks = len(block_boundaries) - 1
-
-#         time_blocks = []
-#         for b in range(n_blocks):
-#             start = block_boundaries[b]
-#             stop = block_boundaries[b + 1] 
-
-#             mask = (X["obs"] >= start) & (X["obs"] < stop)
-#             X_bl = X.loc[mask]
-#             y_bl = y.loc[mask]
-#             time_blocks.append(timeBlock(X_bl, y_bl, self.n_splits))
-
-#         self.time_blocks = time_blocks
-
-#     def split(self, X, y):
-#         self.create_time_blocks(X, y)
-
-#         for _ in range(self.n_splits):
-#             train_ind, test_ind = [], []
-#             for block in self.time_blocks:
-#                 train_indices, test_indices = block.get_split_indices()
-#                 train_ind.append(train_indices)
-#                 test_ind.append(test_indices)
-
-#             train_indices = np.column_stack(train_ind)
-#             test_indices = np.column_stack(test_ind)
-
-#             np.random.shuffle(train_indices)
-#             np.random.shuffle(test_indices)
-
-#             yield train_indices, test_indices
-    
 
 class TemporalStratifiedKFold:
     def __init__(self, n_splits, random_state=42):
@@ -274,9 +159,22 @@ class TemporalStratifiedKFold:
         return self.n_splits
 
 class saver:
-    def __init__(self, base_folder, model_type):
+    def __init__(self, model_type:str, regrid:bool, sampling_strategy:str, pca = False, test=False):
         self.time_str = time.strftime('%Y-%m-%d_%H:%M:%S')
-        self.folder_path = f"{base_folder}/{model_type}/{self.time_str}/"
+        results_folder = '/nethome/6281281/Thesis/Results/Classification/'
+
+        regrid_folder = "Regridded" if regrid else "NotRegridded"
+        if pca:
+            regrid_folder += "_PCA/"
+        else:
+            regrid_folder += "/"
+        match sampling_strategy:
+            case 'equal class': sampling_folder = "EqualClass/"
+            case 'equal class per time': sampling_folder = "EqualClassPerTime/"
+        if test:
+            self.folder_path = f"{results_folder}{model_type}/{regrid_folder}{sampling_folder}TEST_{self.time_str}/"
+        else:
+            self.folder_path = f"{results_folder}{model_type}/{regrid_folder}{sampling_folder}{self.time_str}/"
 
     def save_model(self, model):
         os.makedirs(self.folder_path, exist_ok=True)
@@ -304,8 +202,11 @@ class saver:
 
             if train_test_ratio:
                 f.write(f"\n Train-test split ratio: {train_test_ratio}\n")
+
+            if "cv_accuracy" in study.best_trial.user_attrs:
+                f.write(f"\n Mean cross-validation accuracy: {study.best_trial.user_attrs["cv_accuracy"]}\n")  
             if accuracy:
-                f.write(f"\n Accuracy on test data: {accuracy}\n")
+                f.write(f"\n Accuracy model on test data: {accuracy}\n")
 
             if cv_folds:
                 f.write(f"\n Cross-validation folds: {cv_folds}\n")

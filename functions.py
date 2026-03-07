@@ -1,6 +1,7 @@
 import numpy as np
 import xarray as xr
 import matplotlib.pyplot as plt
+import pandas as pd
 import os
 import cartopy.crs as ccrs
 import re
@@ -9,6 +10,33 @@ from scipy.spatial import ConvexHull
 from matplotlib.colors import BoundaryNorm
 import cmocean.cm as ocm
 np.random.seed(42)  # For reproducibility
+
+#%% Functions for observations data
+#---------------------------------------------------------------------------
+# Function to load one of the (Parquet) data sets obtained during preprocessing
+def load_obs_dataset(regrid:bool, sampling_strategy:str, date:str, pca=False):
+    data_folder = "/nethome/6281281/Thesis/Data/Observations/"
+
+    regrid_folder = "Regridded" if regrid else "NotRegridded"
+    if pca:
+        regrid_folder += "_PCA/"
+    else:
+        regrid_folder += "/"
+
+    match sampling_strategy:
+        case 'equal class': sampling_folder = "EqualClass/"
+        case 'equal class per time': sampling_folder = "EqualClassPerTime/"
+
+    file_name = f"{date}.parquet"
+
+    file_path = os.path.join(data_folder, regrid_folder, sampling_folder, file_name)
+    if not os.path.exists(file_path):
+        raise FileNotFoundError(f"No file found at {file_path}. Please check the path and filename.")
+    
+    df = pd.read_parquet(file_path)
+    return df
+    
+
 
 #%% Functions for trajectories
 #---------------------------------------------------------------------------
