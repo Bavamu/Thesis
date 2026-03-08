@@ -226,25 +226,6 @@ class trajectorySampler:
             ind_to_keep = self.equalize_class_eddy_vs_out(df_counts, thresh=thresh)
 
         return self.ds.sel(trajectory=ind_to_keep)
-    
-
-# Test dataset
-# data_folder = '/nethome/6281281/Thesis/Data'
-# xarr = xr.open_mfdataset(os.path.join(data_folder, 'ds_test_ML_2020.zarr'))
-#print(xarr['trajectory'].values)
-
-# Real data
-# data_folder = '/storage/shared/oceanparcels/output_data/data_Arjen/'
-# file_name = 'particles_2020-01-01.zarr'
-# file_path = os.path.join(data_folder, file_name)
-# xarr = xr.open_mfdataset(file_path)
-
-# sampler = trajectorySampler(xarr)
-# sampled_xarr = sampler.sample()
-
-# save_folder = '/nethome/6281281/Thesis/Data'
-# save_path = os.path.join(save_folder, 'ds_preprocessed_2020-01-01.zarr')
-# sampled_xarr.to_zarr(save_path, mode='w')
 
 #---------------------------------------------------------------------------------------
 # Test whether the number of outside trajectories is correctly sampled
@@ -275,7 +256,7 @@ def print_in_eddy_ratios(ds):
 
 
 data_folder = '/storage/shared/oceanparcels/output_data/data_Arjen/'
-file_name = 'particles_2020-01-01.zarr'
+file_name = 'particles_regridded_S_and_T_2020-01-01.zarr'
 file_path = os.path.join(data_folder, file_name)
 xarr = xr.open_mfdataset(file_path)
 
@@ -283,10 +264,9 @@ print_in_eddy_ratios(xarr)
 
 sampler = trajectorySampler(xarr)
 sampled_xarr = sampler.sample(thresh=0.01, classes="eddy_vs_out")
-save_folder = '/nethome/6281281/Thesis/Data'
-save_path = os.path.join(save_folder, 'ds_preprocessed_2020-01-01.nc')
+save_folder = '/nethome/6281281/Thesis/Data/Trajectories/Regridded/'
+save_path = os.path.join(save_folder, '2020-01-01.nc')
 sampled_xarr.to_netcdf(save_path, mode='w')
-
 
 print("\n")
 print_in_eddy_ratios(sampled_xarr)
