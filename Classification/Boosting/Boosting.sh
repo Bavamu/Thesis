@@ -2,7 +2,7 @@
 #
 #SBATCH -J boosting
 #SBATCH -p normal
-#SBATCH -w node06
+#SBATCH -w node05
 #SBATCH -t 3-00:00:00
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=32

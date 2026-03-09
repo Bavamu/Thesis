@@ -1,5 +1,4 @@
 # Script to train a boosting classifier given a specific set of hyperparameters.
-import xarray as xr
 import os
 import pandas as pd
 
