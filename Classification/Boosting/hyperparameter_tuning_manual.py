@@ -289,8 +289,8 @@ if __name__ == '__main__':
     ### 
     res_folder = results_folder(model_type='XGBoost', regrid=regridded, sampling_strategy=sampling_strategy, pca=pca, test=test)
     os.makedirs(res_folder, exist_ok=True)
+    
     tune_hyperparameter(res_folder, hp_name="max_depth", hp_values=[6, 8, 10], N_trees=n_trees, fixed_hp=fixed_hyperparameters, cv_par=cv_parameters, X_train=X_train[variables], Y_train=Y_train)
-
     save_fixed_hp(res_folder, fixed_hyperparameters, cv_parameters)
 
 #------------------------------------------------------------------------------------------------------
