@@ -1,0 +1,18 @@
+#!/bin/bash -l
+#
+#SBATCH -J boosting
+#SBATCH -p normal
+#SBATCH -t 3-00:00:00
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=4
+#SBATCH --mem-per-cpu=1G
+#SBATCH -o /nethome/6281281/Thesis/boosting.%j.o
+#SBATCH -e /nethome/6281281/Thesis/boosting.%j.e
+
+cd /nethome/6281281/Thesis/Classification/Boosting/
+
+module load parcels-dev
+source "$(conda info --base)/etc/profile.d/conda.sh"
+conda activate ml_py312
+
+srun --ntasks=1 --exclusive --nodes=1 python3 BoostingIterative.py
