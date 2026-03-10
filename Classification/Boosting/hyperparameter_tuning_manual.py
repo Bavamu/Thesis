@@ -237,7 +237,7 @@ def results_folder(model_type:str, regrid:bool, sampling_strategy:str, pca = Fal
 if __name__ == '__main__':
     #------------------------------------------------------------------------------------------------------
     ### Settings
-    test = True
+    test = False
 
     ## Dataset 
     regridded = False
@@ -271,7 +271,7 @@ if __name__ == '__main__':
                             "tree_method": "hist",  # use "gpu_hist" if available
                             "random_state": 42,
                             }
-    n_trees = 10
+    n_trees = 5000
     n_jobs_xgb = int(os.environ.get("SLURM_CPUS_PER_TASK", 1))
 
     #------------------------------------------------------------------------------------------------------
@@ -292,10 +292,6 @@ if __name__ == '__main__':
     tune_hyperparameter(res_folder, hp_name="max_depth", hp_values=[6, 8, 10], N_trees=n_trees, fixed_hp=fixed_hyperparameters, cv_par=cv_parameters, X_train=X_train[variables], Y_train=Y_train)
 
     save_fixed_hp(res_folder, fixed_hyperparameters, cv_parameters)
-
-
-
-
 
 #------------------------------------------------------------------------------------------------------
 ## Test trainer
