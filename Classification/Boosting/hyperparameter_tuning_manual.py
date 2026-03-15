@@ -204,8 +204,9 @@ def tune_hyperparameter(results_folder, hp_name, hp_values, N_trees, fixed_hp, c
         df_train.to_csv(os.path.join(results_folder, f"mean_cv_train_evalMet_and_acc_{hp_name}={hp_val}.csv"))
         df_test.to_csv(os.path.join(results_folder, f"mean_cv_test_evalMet_and_acc_{hp_name}={hp_val}.csv"))
 
-def save_fixed_hp(results_folder, fixed_hp, cv_parameters):
-        with open(f"{results_folder}default_parameters.txt", "w") as f:
+def save_fixed_hp(results_folder, fixed_hp, cv_parameters, tuned_hp_name):
+        file_path = os.path.join(results_folder, f"fixed_hyperparameters_tuning_{tuned_hp_name}.txt")
+        with open(file_path, "w") as f:
                 f.write("DEFAULT HYPERPARAMETERS\n")
                 for key, value in fixed_hp.items():
                         f.write(f'\t {key}: {value}\n')
@@ -264,7 +265,7 @@ if __name__ == '__main__':
                             'objective': 'multi:softprob',
                             'num_class': 3,
                             'eval_metric': 'mlogloss',
-                            'max_depth': 6,
+                            'max_depth': 10,
                             'colsample_bytree': 0.8,
                             'eta': 0.01,
                             'reg_lambda': 1,
@@ -290,7 +291,7 @@ if __name__ == '__main__':
     res_folder = results_folder(model_type='XGBoost', regrid=regridded, sampling_strategy=sampling_strategy, pca=pca, test=test)
     os.makedirs(res_folder, exist_ok=True)
     
-    tune_hyperparameter(res_folder, hp_name="max_depth", hp_values=[6, 8, 10], N_trees=n_trees, fixed_hp=fixed_hyperparameters, cv_par=cv_parameters, X_train=X_train[variables], Y_train=Y_train)
+    tune_hyperparameter(res_folder, hp_name="reg_lambda", hp_values=[0], N_trees=n_trees, fixed_hp=fixed_hyperparameters, cv_par=cv_parameters, X_train=X_train[variables], Y_train=Y_train)
     save_fixed_hp(res_folder, fixed_hyperparameters, cv_parameters)
 
 #------------------------------------------------------------------------------------------------------

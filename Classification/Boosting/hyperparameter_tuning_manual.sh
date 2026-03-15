@@ -2,10 +2,10 @@
 #
 #SBATCH -J hp_tuning
 #SBATCH -p normal
-#SBATCH -w node05
+#SBATCH -w node01
 #SBATCH -t 3-00:00:00
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=32
+#SBATCH --cpus-per-task=20
 #SBATCH --mem-per-cpu=4G
 #SBATCH -o /nethome/6281281/Thesis/Classification/logs/hp_tuning.%j.o
 #SBATCH -e /nethome/6281281/Thesis/Classification/logs/hp_tuning.%j.e
