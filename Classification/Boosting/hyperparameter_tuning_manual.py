@@ -16,7 +16,7 @@ from joblib import Parallel, delayed
 class BoostingTrainer:
         def __init__(self, n_trees, fixed_hyperparameters, X_train, Y_train, **kwargs):
                 self.n_trees = n_trees
-                self.fixed_hyperparameters = fixed_hyperparameters
+                self.fixed_hyperparameters = fixed_hyperparameters.copy()
 
                 #self.clf = XGBClassifier(**self.fixed_hyperparameters)
 
@@ -241,7 +241,7 @@ if __name__ == '__main__':
     test = False
 
     ## Dataset 
-    regridded = False
+    regridded = True
     sampling_strategy = 'equal class' # 'equal class' or 'equal class per time'
     pca = False
 
@@ -267,7 +267,7 @@ if __name__ == '__main__':
                             'eval_metric': 'mlogloss',
                             'max_depth': 10,
                             'colsample_bytree': 0.8,
-                            'eta': 0.01,
+                            'eta': 0.1,
                             'reg_lambda': 1,
                             "tree_method": "hist",  # use "gpu_hist" if available
                             "random_state": 42,
@@ -287,99 +287,17 @@ if __name__ == '__main__':
     del df 
 
     #------------------------------------------------------------------------------------------------------
-    ### 
+    
     res_folder = results_folder(model_type='XGBoost', regrid=regridded, sampling_strategy=sampling_strategy, pca=pca, test=test)
     os.makedirs(res_folder, exist_ok=True)
     
-    tune_hyperparameter(res_folder, hp_name="reg_lambda", hp_values=[0], N_trees=n_trees, fixed_hp=fixed_hyperparameters, cv_par=cv_parameters, X_train=X_train[variables], Y_train=Y_train)
+    ###  One hyperparameter
+#     tune_hyperparameter(res_folder, hp_name="reg_lambda", hp_values=[0], N_trees=n_trees, fixed_hp=fixed_hyperparameters, cv_par=cv_parameters, X_train=X_train[variables], Y_train=Y_train)
+#     save_fixed_hp(res_folder, fixed_hyperparameters, cv_parameters)
+
+    ### Multiple hyperparameters
+    for hp_name, hp_values in zip(["max_depth", "eta", "reg_lambda"], [[6, 8, 10, 15, 20], [0.01, 0.05, 0.1, 0.5], [0, 1, 5, 10]]):
+        tune_hyperparameter(res_folder, hp_name=hp_name, hp_values=hp_values, N_trees=n_trees, fixed_hp=fixed_hyperparameters, cv_par=cv_parameters, X_train=X_train[variables], Y_train=Y_train)
+
     save_fixed_hp(res_folder, fixed_hyperparameters, cv_parameters)
 
-#------------------------------------------------------------------------------------------------------
-## Test trainer
-
-# if __name__ == "__main__":
-#         # Test
-#         load_folder = '/nethome/6281281/Thesis/Data/Observations/Test/'
-#         #variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'Fe_big', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
-#         variables = ['conservative_temperature', 'absolute_salinity']
-#         df = pd.read_parquet(os.path.join(load_folder, 'obs_test_2019-01-01.parquet')).iloc[:1000]
-#         train_test_ratio = (0.75, 0.25)
-#         X_train, X_val, Y_train, Y_val = train_test_split(df, train_test_ratio)
-
-#         #---------------------------------------------------------------------------------------
-#         ## Settings
-#         n_trees = 100
-#         k_folds = 4
-
-#         # Add fixed hyperparameters
-#         fixed_hyperparameters = {
-#                                 'objective': 'multi:softprob',
-#                                 'num_class': 3,
-#                                 'eval_metric': 'mlogloss',
-#                                 'max_depth': 6,
-#                                 'colsample_bytree': 0.8,
-#                                 'eta': 0.01,
-#                                 'reg_lambda': 1,
-#                                 "tree_method": "hist",  # use "gpu_hist" if available
-#                                 "random_state": 42,
-#                                 }
-
-#         cv_parameters = {
-#                         "k_folds": k_folds,
-#                         "type": "stratified_kfold",
-#                         "random_state": 42
-#                         }
-
-#         #---------------------------------------------------------------------------------------
-#         trainer = BoostingTrainer(n_trees, fixed_hyperparameters, X_train[variables], Y_train, cv_parameters=cv_parameters, n_jobs_cv=1, n_jobs_xgb=int(os.environ.get("SLURM_CPUS_PER_TASK", 1)))
-
-#         trainer.cv_train_models()
-
-        ## 
-
-
-        ## Test: plot the evaluation metric and accuracy over the boosting rounds for each fold, as well as the mean across folds.
-        # import matplotlib.pyplot as plt
-
-        # # Test evaluation metric
-        # eval_metric_train_mean = trainer.get_mean_cv_eval_metric(type="train")
-        # eval_metric_test_mean = trainer.get_mean_cv_eval_metric(type="test")
-
-        # fig, axs = plt.subplots(1, 2, figsize=(12, 5))
-        # for ax in axs:
-        #         ax.set_xlabel('Number of Trees')
-        #         ax.set_ylabel('Log Loss') 
-        
-        # for m in range(trainer.cv_train_metric.shape[0]):
-        #         axs[0].plot(range(1, trainer.n_trees + 1), trainer.cv_train_metric[m], label=f'Model {m+1}')
-        #         axs[1].plot(range(1, trainer.n_trees + 1), trainer.cv_test_metric[m], label=f'Model {m+1}')
-
-        # axs[0].set_title('Train Log Loss')
-        # axs[1].set_title('Test Log Loss')
-        # axs[0].plot(range(1, trainer.n_trees + 1), eval_metric_train_mean, label='Mean Train', color='black', linestyle='--')
-        # axs[1].plot(range(1, trainer.n_trees + 1), eval_metric_test_mean, label='Mean Test', color='black', linestyle='--')
-        # axs[1].legend()
-        # fig.tight_layout()
-        # fig.savefig('/nethome/6281281/Thesis/boosting_eval_metric_over_trees.png', dpi=300)
-
-        # # Test accuracy
-        # acc_train_mean = trainer.get_mean_cv_accuracy(type="train")
-        # acc_test_mean = trainer.get_mean_cv_accuracy(type="test")
-
-        # fig, axs = plt.subplots(1, 2, figsize=(12, 5))
-        # for ax in axs:
-        #         ax.set_xlabel('Number of Trees')
-        #         ax.set_ylabel('Accuracy') 
-        
-        # for m in range(trainer.cv_train_metric.shape[0]):
-        #         axs[0].plot(range(1, trainer.n_trees + 1), trainer.cv_train_accuracies[m], label=f'Model {m+1}')
-        #         axs[1].plot(range(1, trainer.n_trees + 1), trainer.cv_test_accuracies[m], label=f'Model {m+1}')
-
-        # axs[0].set_title('Train Accuracy')
-        # axs[1].set_title('Test Accuracy')
-
-        # axs[0].plot(range(1, trainer.n_trees + 1), acc_train_mean, label='Mean', color='black', linestyle='--')
-        # axs[1].plot(range(1, trainer.n_trees + 1), acc_test_mean, label='Mean', color='black', linestyle='--')
-        # axs[1].legend()
-        # fig.tight_layout()
-        # fig.savefig('/nethome/6281281/Thesis/boosting_accuracy_over_trees.png', dpi=300)
