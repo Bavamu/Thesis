@@ -7,8 +7,8 @@
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=32
 #SBATCH --mem-per-cpu=4G
-#SBATCH -o /nethome/6281281/Thesis/Classification/logs/xgb_hp_tuning.%j.o
-#SBATCH -e /nethome/6281281/Thesis/Classification/logs/xgb_hp_tuning.%j.e
+#SBATCH -o /nethome/6281281/Thesis/Classification/logs/optuna_hp_tuning.%j.o
+#SBATCH -e /nethome/6281281/Thesis/Classification/logs/optuna_hp_tuning.%j.e
 
 cd /nethome/6281281/Thesis/Classification/Boosting/
 
