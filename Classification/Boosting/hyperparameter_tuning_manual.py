@@ -14,9 +14,9 @@ from sklearn.model_selection import StratifiedKFold
 from joblib import Parallel, delayed
 
 class BoostingTrainer:
-        def __init__(self, n_trees, fixed_hyperparameters, X_train, Y_train, **kwargs):
+        def __init__(self, n_trees, fixed_hyperparameters, X_train, Y_train, variables, **kwargs):
                 self.n_trees = n_trees
-                self.fixed_hyperparameters = fixed_hyperparameters.copy()
+                self.fixed_hyperparameters = fixed_hyperparameters
 
                 #self.clf = XGBClassifier(**self.fixed_hyperparameters)
 
@@ -27,16 +27,18 @@ class BoostingTrainer:
                         self.cv_type = cv_parameters["type"]
                         self.cv_random_state = cv_parameters.get("random_state", 42)
 
-                        match self.cv_type:
-                                case "StratifiedKFold": self.cv = StratifiedKFold(n_splits=self.cv_folds, shuffle=True, random_state=self.cv_random_state)
-                                case "TemporalStratifiedKFold": self.cv = TemporalStratifiedKFold(n_splits=self.cv_folds, random_state=self.cv_random_state)
+                        if self.cv_type == "StratifiedKFold":
+                                self.cv = StratifiedKFold(n_splits=self.cv_folds, shuffle=True, random_state=self.cv_random_state)
+                        elif self.cv_type == "TemporalStratifiedKFold":
+                                self.cv = TemporalStratifiedKFold(n_splits=self.cv_folds, random_state=self.cv_random_state)
+                                self.cv.get_block_indices(X_train)
 
                         self.cv_split_iterator = self.cv.split(X_train, Y_train)
                 
                 self.n_jobs_cv = kwargs.get("n_jobs_cv", 1)
                 self.fixed_hyperparameters["nthread"] = kwargs.get("n_jobs_xgb", -1)
 
-                self.dtrain = self.data_to_dmatrix(X_train, Y_train)
+                self.dtrain = self.data_to_dmatrix(X_train[variables], Y_train)
                         
         def data_to_dmatrix(self, X, Y):
                 return xgb.DMatrix(X.values, label=Y.values)
@@ -183,13 +185,14 @@ class BoostingTrainer:
                         return np.mean(self.cv_train_metric, axis=0)
 
 # Function which trains boosting models for different values of the same hyperparameter.  
-def tune_hyperparameter(results_folder, hp_name, hp_values, N_trees, fixed_hp, cv_par, X_train, Y_train):
+def tune_hyperparameter(results_folder, hp_name, hp_values, N_trees, fixed_hp, cv_par, X_train, Y_train, variables):
     
     nr_of_trees = np.arange(1, N_trees + 1, 1)
+    hp_fixed = fixed_hp.copy()
 
     for hp_val in hp_values:
-        fixed_hp[hp_name] = hp_val
-        trainer = BoostingTrainer(N_trees, fixed_hp, X_train[variables], Y_train, cv_parameters=cv_par, n_jobs_xgb=int(os.environ.get("SLURM_CPUS_PER_TASK", 1)))
+        hp_fixed[hp_name] = hp_val
+        trainer = BoostingTrainer(N_trees, hp_fixed, X_train, Y_train, variables, cv_parameters=cv_par, n_jobs_xgb=int(os.environ.get("SLURM_CPUS_PER_TASK", 1)))
 
         trainer.cv_train_models()
 
@@ -204,8 +207,8 @@ def tune_hyperparameter(results_folder, hp_name, hp_values, N_trees, fixed_hp, c
         df_train.to_csv(os.path.join(results_folder, f"mean_cv_train_evalMet_and_acc_{hp_name}={hp_val}.csv"))
         df_test.to_csv(os.path.join(results_folder, f"mean_cv_test_evalMet_and_acc_{hp_name}={hp_val}.csv"))
 
-def save_fixed_hp(results_folder, fixed_hp, cv_parameters, tuned_hp_name):
-        file_path = os.path.join(results_folder, f"fixed_hyperparameters_tuning_{tuned_hp_name}.txt")
+def save_fixed_hp(results_folder, fixed_hp, cv_parameters):
+        file_path = os.path.join(results_folder, f"fixed_hyperparameters.txt")
         with open(file_path, "w") as f:
                 f.write("DEFAULT HYPERPARAMETERS\n")
                 for key, value in fixed_hp.items():
@@ -224,80 +227,87 @@ def results_folder(model_type:str, regrid:bool, sampling_strategy:str, pca = Fal
     else:
         regrid_folder += "/"
     if sampling_strategy == "equal class":
+       assert (cv_strategy == "") or (cv_strategy == "StratifiedKFold"), "When using equal class sampling, either set cv_strategy to empty string or to 'StratifiedKFold'."
        sampling_folder = "EqualClass/"
     elif sampling_strategy == "equal class per time": 
-        if cv_strategy == "":
-                raise Exception("Please specify CV strategy when using equal class per time sampling.")
-        else:
-                sampling_folder = f"EqualClassPerTime/{cv_strategy}"
+        assert cv_strategy != "", "Please specify CV strategy when using equal class per time sampling."
+        sampling_folder = f"EqualClassPerTime/{cv_strategy}/"
     if test:
         return f"{results_folder}{model_type}/{regrid_folder}{sampling_folder}TEST_Hyperparameter_tuning/"
     else:
         return f"{results_folder}{model_type}/{regrid_folder}{sampling_folder}Hyperparameter_tuning/"
 
 if __name__ == '__main__':
-    #------------------------------------------------------------------------------------------------------
-    ### Settings
-    test = False
+        #------------------------------------------------------------------------------------------------------
+        ### Settings
+        test = True
 
-    ## Dataset 
-    regridded = True
-    sampling_strategy = 'equal class' # 'equal class' or 'equal class per time'
-    pca = False
+        ## Dataset 
+        regridded = False
+        sampling_strategy = 'equal class' # 'equal class' or 'equal class per time'
+        pca = False
 
-    variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'Fe_big', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
-    #variables = ['conservative_temperature', 'absolute_salinity']
+        variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'Fe_big', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
+        #variables = ['conservative_temperature', 'absolute_salinity']
 
-    ## Machine learning
-    # Cross-validation
-    cv_parameters = {
-                    "k_folds": 4,
-                    "type": "StratifiedKFold",
-                    "random_state": 42
-                    }
+        ## Machine learning
+        # Cross-validation
+        cv_parameters = {
+                                        "k_folds": 4,
+                                        "type": "StratifiedKFold", #"StratifiedKFold" or "TemporalStratifiedKFold"
+                                        "random_state": 42
+                                        }
 
-    # Train-test split
-    train_test_ratio = (0.75, 0.25)
-    
-    # Boosting settings 
-    # Parameter below corresponds to default values hyperparameters. 
-    fixed_hyperparameters = {
-                            'objective': 'multi:softprob',
-                            'num_class': 3,
-                            'eval_metric': 'mlogloss',
-                            'max_depth': 10,
-                            'colsample_bytree': 0.8,
-                            'eta': 0.1,
-                            'reg_lambda': 1,
-                            "tree_method": "hist",  # use "gpu_hist" if available
-                            "random_state": 42,
-                            }
-    n_trees = 5000
-    n_jobs_xgb = int(os.environ.get("SLURM_CPUS_PER_TASK", 1))
+        # Train-test split
+        train_test_ratio = (0.75, 0.25)
+        
+        # Boosting settings 
+        # Parameter below corresponds to default values hyperparameters. 
+        fixed_hyperparameters = {
+                                                        'objective': 'multi:softprob',
+                                                        'num_class': 3,
+                                                        'eval_metric': 'mlogloss',
+                                                        'max_depth': 10,
+                                                        'colsample_bytree': 0.8,
+                                                        'eta': 0.1,
+                                                        'reg_lambda': 1,
+                                                        "tree_method": "hist",  # use "gpu_hist" if available
+                                                        "random_state": 42,
+                                                        }
+        n_trees = 5000 if not test else 5 
+        n_jobs_xgb = int(os.environ.get("SLURM_CPUS_PER_TASK", 1))
 
-    #------------------------------------------------------------------------------------------------------
-    ### Data preprocessing
+        #------------------------------------------------------------------------------------------------------
+        ### Data preprocessing
 
-    df = load_obs_dataset(regrid=regridded, sampling_strategy=sampling_strategy, date="2020-01-01", pca=pca)
+        df = load_obs_dataset(regrid=regridded, sampling_strategy=sampling_strategy, date="2020-01-01", pca=pca)
 
-    if test:
-        df = df.sample(n=100, random_state=42)
+        if test:
+                if cv_parameters["type"] == "StratifiedKFold":
+                        df = df.sample(n=100, random_state=42)
+                # To test temporal k-fold, select only first 40 obs and randomly sample 4 samples per obs and eddy class (n = 12, m_train = 3, m_val = 1)
+                elif cv_parameters["type"] == "TemporalStratifiedKFold":
+                        df = df[df["obs"] < 40]
+                        df = df.groupby(["obs", "inside_eddy"]).sample(n=4)
 
-    X_train, X_val, Y_train, Y_val = train_test_split(df, train_test_ratio)
-    del df 
+        if cv_parameters["type"] == "StratifiedKFold":
+                X_train, X_val, Y_train, Y_val = train_test_split(df, train_test_ratio)
+        elif cv_parameters["type"] == "TemporalStratifiedKFold":
+                X_train, X_val, Y_train, Y_val = TemporalStratifiedKFold.train_validation_split(df, train_test_ratio)
 
-    #------------------------------------------------------------------------------------------------------
-    
-    res_folder = results_folder(model_type='XGBoost', regrid=regridded, sampling_strategy=sampling_strategy, pca=pca, test=test)
-    os.makedirs(res_folder, exist_ok=True)
-    
-    ###  One hyperparameter
-#     tune_hyperparameter(res_folder, hp_name="reg_lambda", hp_values=[0], N_trees=n_trees, fixed_hp=fixed_hyperparameters, cv_par=cv_parameters, X_train=X_train[variables], Y_train=Y_train)
-#     save_fixed_hp(res_folder, fixed_hyperparameters, cv_parameters)
+        del df
 
-    ### Multiple hyperparameters
-    for hp_name, hp_values in zip(["max_depth", "eta", "reg_lambda"], [[6, 8, 10, 15, 20], [0.01, 0.05, 0.1, 0.5], [0, 1, 5, 10]]):
-        tune_hyperparameter(res_folder, hp_name=hp_name, hp_values=hp_values, N_trees=n_trees, fixed_hp=fixed_hyperparameters, cv_par=cv_parameters, X_train=X_train[variables], Y_train=Y_train)
+        #------------------------------------------------------------------------------------------------------
+        
+        res_folder = results_folder(model_type='XGBoost', regrid=regridded, sampling_strategy=sampling_strategy, pca=pca, cv_strategy=cv_parameters["type"], test=test)
+        os.makedirs(res_folder, exist_ok=True)
+        
+        ###  One hyperparameter
+        #     tune_hyperparameter(res_folder, hp_name="reg_lambda", hp_values=[0], N_trees=n_trees, fixed_hp=fixed_hyperparameters, cv_par=cv_parameters, X_train=X_train[variables], Y_train=Y_train)
+        #     save_fixed_hp(res_folder, fixed_hyperparameters, cv_parameters)
 
-    save_fixed_hp(res_folder, fixed_hyperparameters, cv_parameters)
+        ### Multiple hyperparameters
+        for hp_name, hp_values in zip(["max_depth", "eta", "reg_lambda"], [[6, 8, 10, 15, 20], [0.01, 0.05, 0.1, 0.5], [0, 1, 5, 10]]):
+                tune_hyperparameter(res_folder, hp_name=hp_name, hp_values=hp_values, N_trees=n_trees, fixed_hp=fixed_hyperparameters, cv_par=cv_parameters, X_train=X_train, Y_train=Y_train, variables=variables)
 
+        save_fixed_hp(res_folder, fixed_hyperparameters, cv_parameters)
