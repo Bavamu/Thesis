@@ -13,6 +13,8 @@ import xgboost as xgb
 from sklearn.model_selection import StratifiedKFold
 from joblib import Parallel, delayed
 
+default_trained = False
+
 class BoostingTrainer:
         def __init__(self, n_trees, fixed_hyperparameters, X_train, Y_train, variables, **kwargs):
                 self.n_trees = n_trees
@@ -188,10 +190,20 @@ class BoostingTrainer:
 def tune_hyperparameter(results_folder, hp_name, hp_values, N_trees, fixed_hp, cv_par, X_train, Y_train, variables):
     
     nr_of_trees = np.arange(1, N_trees + 1, 1)
-    hp_fixed = fixed_hp.copy()
 
     for hp_val in hp_values:
+        hp_fixed = fixed_hp.copy()
         hp_fixed[hp_name] = hp_val
+
+        # Check if hyperparameters model correspond to default values (only train default model once)
+        default_model = True if hp_fixed == fixed_hp else False
+        global default_trained
+        if default_model and (default_trained == False):
+                default_trained = True
+        elif default_model and (default_trained == True):
+                print("Default model already trained, skipping training for default hyperparameter values.")
+                continue
+
         trainer = BoostingTrainer(N_trees, hp_fixed, X_train, Y_train, variables, cv_parameters=cv_par, n_jobs_xgb=int(os.environ.get("SLURM_CPUS_PER_TASK", 1)))
 
         trainer.cv_train_models()
@@ -204,8 +216,12 @@ def tune_hyperparameter(results_folder, hp_name, hp_values, N_trees, fixed_hp, c
         df_train = pd.DataFrame({"eval_metric": eval_metric_train_mean, "accuracy": acc_train_mean}, index=nr_of_trees)
         df_test = pd.DataFrame({"eval_metric": eval_metric_test_mean, "accuracy": acc_test_mean}, index=nr_of_trees)
         
-        df_train.to_csv(os.path.join(results_folder, f"mean_cv_train_evalMet_and_acc_{hp_name}={hp_val}.csv"))
-        df_test.to_csv(os.path.join(results_folder, f"mean_cv_test_evalMet_and_acc_{hp_name}={hp_val}.csv"))
+        if default_model:
+                df_train.to_csv(os.path.join(results_folder, f"mean_cv_train_evalMet_and_acc_default.csv"))
+                df_test.to_csv(os.path.join(results_folder, f"mean_cv_test_evalMet_and_acc_default.csv"))
+        else:
+                df_train.to_csv(os.path.join(results_folder, f"mean_cv_train_evalMet_and_acc_{hp_name}={hp_val}.csv"))
+                df_test.to_csv(os.path.join(results_folder, f"mean_cv_test_evalMet_and_acc_{hp_name}={hp_val}.csv"))
 
 def save_fixed_hp(results_folder, fixed_hp, cv_parameters):
         file_path = os.path.join(results_folder, f"fixed_hyperparameters.txt")
@@ -243,8 +259,8 @@ if __name__ == '__main__':
         test = False
 
         ## Dataset 
-        regridded = False
-        sampling_strategy = 'equal class per time' # 'equal class' or 'equal class per time'
+        regridded = True
+        sampling_strategy = 'equal class' # 'equal class' or 'equal class per time'
         pca = False
 
         variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'Fe_big', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
@@ -308,7 +324,7 @@ if __name__ == '__main__':
 
         ### Multiple hyperparameters
         ## Note that below, we exclude eta = 0.1 and reg_lambda = 1, because these are the same as model max_depth = 10
-        for hp_name, hp_values in zip(["max_depth", "eta", "reg_lambda"], [[6, 8, 10, 15, 20], [0.01, 0.05, 0.5], [0, 5, 10]]):
+        for hp_name, hp_values in zip(["max_depth", "eta", "reg_lambda"], [[6, 8, 10, 15, 20], [0.01, 0.05, 0.1, 0.5], [0, 1, 5, 10]]):
                 tune_hyperparameter(res_folder, hp_name=hp_name, hp_values=hp_values, N_trees=n_trees, fixed_hp=fixed_hyperparameters, cv_par=cv_parameters, X_train=X_train, Y_train=Y_train, variables=variables)
 
         save_fixed_hp(res_folder, fixed_hyperparameters, cv_parameters)
