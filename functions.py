@@ -43,6 +43,21 @@ def load_obs_dataset(regrid:bool, sampling_strategy:str, date:str, pca=False):
 
 ## Functions to select trajectory data based on time and depth criteria
 
+# Function to load preprocessed trajectory dataset for a given date
+def load_prep_traj_dataset(regrid:bool, date:str):
+    data_folder = "/nethome/6281281/Thesis/Data/Trajectories/"
+
+    regrid_folder = "Regridded/" if regrid else "NotRegridded/"
+
+    file_name = f"{date}.nc"
+
+    file_path = os.path.join(data_folder, regrid_folder, file_name)
+    if not os.path.exists(file_path):
+        raise FileNotFoundError(f"No file found at {file_path}. Please check the path and filename.")
+    
+    ds = xr.open_mfdataset(file_path)
+    return ds
+
 # Function to select data at a specific time or within a time range
 def select_traj_time(ds, time):
     time_values = ds.isel(trajectory=5).time.values
