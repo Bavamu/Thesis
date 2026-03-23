@@ -2,9 +2,12 @@ import xarray as xr
 import os
 import numpy as np
 import pandas as pd
+import sys
 
 from statsmodels.tsa.stattools import acf
-#from sample_trajectories import trajectorySampler
+
+sys.path.insert(1, '/nethome/6281281/Thesis/')
+from functions import load_prep_traj_dataset
 
 def sample_eddy_class(ds, eddy_class):
     inside_eddy_mask = ds['inside_eddy'] == eddy_class
@@ -89,41 +92,53 @@ def plot_autocorr(ax, time, df_corr, variables):
     ax.set_ylabel('Autocorrelation')
     ax.legend()
 
-variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'Fe_big', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
-# variables = ['conservative_temperature', 'absolute_salinity']
+def results_folder(regrid:bool, date:str, test=False):
+    results_folder = '/nethome/6281281/Thesis/Results/Exploration/Trajectories/Preprocessed/'
+    
+    regrid_folder = "Regridded/" if regrid else "NotRegridded/"
+    if test:
+        return f"{results_folder}{regrid_folder}autocorrelation/TEST_{date}/"
+    else:
+        return f"{results_folder}{regrid_folder}autocorrelation/{date}/"
 
-# Real data
-load_folder = '/nethome/6281281/Thesis/Data/'
-ds_path = os.path.join(load_folder, 'traj_preprocessed_2020-01-01.nc')
-results_folder = '/nethome/6281281/Thesis/Results/DataExploration/traj_preprocessed_2020-01-01/autocorrelation/'
 
-# Test data
-# load_folder = '/nethome/6281281/Thesis/Data/'
-# ds_path = os.path.join(load_folder, 'ds_test_ML_2020.zarr')
-# results_folder = '/nethome/6281281/Thesis/Results/DataExploration/Autocorrelation/Test/'
+### Settings
+test = False
+
+## Dataset 
+regridded = True
+date = "2020-01-01"
+
+#variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'Fe_big', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
+
+variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso']
 
 #--------------------------------------------------------------------------------------
 ## Get autocorrelation times
-# Open dataset and convert to DataFrame
-ds = xr.open_mfdataset(ds_path)
+# Open dataset 
+ds = load_prep_traj_dataset(regrid=regridded, date=date) 
+
+if test:
+    ds = ds.isel(trajectory=slice(0, 10)) # Use only first 10 trajectories for testing
 
 # Get autocorrelation trends for entire dataset
 time, df_corr, df_std = get_autocorr_trends(ds, variables, n_lags=150)
 df_lag_times = get_autocorr_times(time, df_corr)
 
-os.makedirs(results_folder, exist_ok=True)
-df_corr.to_csv(os.path.join(results_folder, 'df_corr.csv'))
-df_std.to_csv(os.path.join(results_folder, 'df_std.csv'))
-df_lag_times.to_csv(os.path.join(results_folder, 'df_lag_times.csv'))
+res_folder = results_folder(regrid=regridded, date=date, test=test)
+os.makedirs(res_folder, exist_ok=True)
+df_corr.to_csv(os.path.join(res_folder, 'df_corr.csv'))
+df_std.to_csv(os.path.join(res_folder, 'df_std.csv'))
+df_lag_times.to_csv(os.path.join(res_folder, 'df_lag_times.csv'))
 
 ## Get autocorrelation times for pure core trajectories
 ds_core = sample_eddy_class(ds, 2)
 time_core, df_corr_core, df_std_core = get_autocorr_trends(ds_core, variables, n_lags=150)
 df_lag_times_core = get_autocorr_times(time_core, df_corr_core) 
-os.makedirs(results_folder, exist_ok=True)
-df_corr_core.to_csv(os.path.join(results_folder, 'df_corr_core.csv'))
-df_std_core.to_csv(os.path.join(results_folder, 'df_std_core.csv'))
-df_lag_times_core.to_csv(os.path.join(results_folder, 'df_lag_times_core.csv'))
+os.makedirs(res_folder, exist_ok=True)
+df_corr_core.to_csv(os.path.join(res_folder, 'df_corr_core.csv'))
+df_std_core.to_csv(os.path.join(res_folder, 'df_std_core.csv'))
+df_lag_times_core.to_csv(os.path.join(res_folder, 'df_lag_times_core.csv'))
 
 ## Plot all variables 
 # fig, ax = plt.subplots(figsize=(10, 6))
