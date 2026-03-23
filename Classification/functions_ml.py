@@ -138,10 +138,6 @@ class TemporalStratifiedKFold:
 
         if not hasattr(self, 'block_indices'):
             raise Exception("Block indices not computed. Call get_block_indices(X) before calling split(X, y).")
-        # Only calculate block indices once, and store them as attributes of the class.
-        # if not hasattr(self, 'block_indices'):  
-        #     self.block_indices = self.get_block_indices(X)
-        #     self.block_numbers = np.arange(0, self.n_splits, 1, dtype=int)
 
         for test in range(self.n_splits):
             train = self.block_numbers[self.block_numbers != test]
