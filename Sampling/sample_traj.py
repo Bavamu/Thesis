@@ -148,6 +148,8 @@ class trajectorySampler:
 
         # We delete the trajectories with the highest number of outside observations and lowest number of eddy observations
         # This way we minimize the number of trajectories removed to reach equal class representation
+
+        # Doubt: Isn't sorting on eddy redundant? If not inside eddy then eddy is outside, so all trajectories with the same number of outside observations will have the same number of eddy observations. Better sort on periphery? 
         df_counts.sort_values(by=["outside", "eddy"], ascending=[False, True], inplace=True)
 
         # Use cumulative sums to determine which trajectories to keep
