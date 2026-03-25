@@ -1,3 +1,7 @@
+'''
+This script is old: it contains functions to both calculate and plot PCA related quantities. Script is plit into a script for calculation and a notebook for plotting. 
+'''
+
 import pandas as pd
 import numpy as np
 import os
@@ -42,7 +46,7 @@ def perform_pca(scaled_data, variable_names):
     # Perform PCA
     pca = PCA(n_components=n_components)
 
-    principal_components = pca.fit_transform(scaled_data) # numpy array
+    principal_components = pca.fit_transform(scaled_data) # numpy array (n_samples, n_components)
 
     # Explained variance ratio
     explained_variance = pca.explained_variance_ratio_ # i.e. the eigenvalues. 
