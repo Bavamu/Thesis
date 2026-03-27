@@ -154,7 +154,7 @@ class TemporalStratifiedKFold:
     def get_n_splits(self, X, y=None, groups=None):
         return self.n_splits
 
-class saver:
+class MLModelSaver:
     def __init__(self, model_type:str, regrid:bool, sampling_strategy:str, pca = False, test=False):
         self.time_str = time.strftime('%Y-%m-%d_%H:%M:%S')
         results_folder = '/nethome/6281281/Thesis/Results/Classification/'

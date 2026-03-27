@@ -12,7 +12,7 @@ from optuna.visualization.matplotlib import plot_slice
 
 import sys
 sys.path.insert(1, '/nethome/6281281/Thesis/Classification')
-from functions_ml import train_test_split, get_accuracy, saver, TemporalStratifiedKFold
+from functions_ml import train_test_split, get_accuracy, MLModelSaver, TemporalStratifiedKFold
 sys.path.insert(1, '/nethome/6281281/Thesis/')
 from functions import load_obs_dataset
 
@@ -41,10 +41,10 @@ def optimize_hyperparameters(X_train, y_train, X_test, y_test, **kwargs):
             'objective': 'multi:softprob',
             'num_class': 3,
             'eval_metric': 'mlogloss',
-            'max_depth': 6,
-            'n_estimators': trial.suggest_int('n_estimators', 500, 5000),
-            'colsample_bytree': trial.suggest_float("colsample_bytree", 0.5, 1.0),
-            'eta': 0.01,
+            'max_depth': trial.suggest_int('max_depth', 3, 10),
+            'n_estimators': trial.suggest_int('n_estimators', 10, 2000),
+            'colsample_bytree': trial.suggest_float("colsample_bytree", 0.2, 1.0),
+            'eta': trial.suggest_float("eta", 0.01, 0.5),
             'reg_lambda': trial.suggest_float("reg_lambda", 1, 20),
             "tree_method": "hist",  # use "gpu_hist" if available
             "n_jobs": n_jobs_boosting,
@@ -85,11 +85,11 @@ def optimize_hyperparameters(X_train, y_train, X_test, y_test, **kwargs):
 
 if __name__ == '__main__':
     ### Settings
-    test = False
+    test = True
 
     ## Dataset 
     regridded = False
-    sampling_strategy = 'equal class' # 'equal class' or 'equal class per time'
+    sampling_strategy = 'equal class per time' # 'equal class' or 'equal class per time'
     pca = False
 
     variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'Fe_big', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
@@ -97,39 +97,43 @@ if __name__ == '__main__':
 
     ## Machine learning
     # Cross-validation
-    cv_folds = 4
-    cv_type = 'StratifiedKFold' # 'StratifiedKFold' or 'TemporalStratifiedKFold'
+    cv_folds = 5
+    cv_type = 'TemporalStratifiedKFold' # 'StratifiedKFold' or 'TemporalStratifiedKFold'
 
     # Train-test split
     train_test_ratio = (0.75, 0.25)
     
-    # Optuna settings
-    n_trials = 50 # Default is 200
+    # Optuna settings (these parameters aren't used if test=True)
+    n_trials = 200 # Default is 200
     random_state = 42 
-    n_jobs_boosting = 32
-    n_jobs_trials = 1
+    n_jobs_boosting = 8
+    n_jobs_trials = 4
     timeout = 72*3600  # in seconds
 
     #------------------------------------------------------------------------------------------------------
     ### Data preprocessing
+    df = load_obs_dataset(regrid=regridded, sampling_strategy=sampling_strategy, date="2020-01-01", pca=pca)
+
+    if test:
+        df = df.sample(n=1000, random_state=random_state)
+        n_trials = 5
+        n_jobs_boosting = 1
+        n_jobs_trials = 1
+
+    X_train, X_val, Y_train, Y_val = train_test_split(df, train_test_ratio)
+    del df 
+
     ## Set cross-validator
     if cv_type == 'StratifiedKFold':
         cv = StratifiedKFold(n_splits=cv_folds, shuffle=True, random_state=random_state)
     elif cv_type == 'TemporalStratifiedKFold':
         cv = TemporalStratifiedKFold(n_splits=cv_folds, random_state=random_state)
-
-    df = load_obs_dataset(regrid=regridded, sampling_strategy=sampling_strategy, date="2020-01-01", pca=pca)
-
-    if test:
-        df = df.sample(n=100, random_state=random_state)
-
-    X_train, X_val, Y_train, Y_val = train_test_split(df, train_test_ratio)
-    del df 
+        cv.get_block_indices(X_train)
 
     #------------------------------------------------------------------------------------------------------
     ### Machine learning
     # results_classification_folder = '/nethome/6281281/Thesis/Results/Classification/XGBoost/'
-    Saver = saver(model_type='XGBoost', regrid=regridded, sampling_strategy=sampling_strategy, pca=pca, test=test)
+    Saver = MLModelSaver(model_type='XGBoost', regrid=regridded, sampling_strategy=sampling_strategy, pca=pca, test=test)
 
     study = optimize_hyperparameters(X_train[variables], Y_train, X_val[variables], Y_val, 
                                      n_trials=n_trials, 
