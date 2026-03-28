@@ -155,7 +155,7 @@ class TemporalStratifiedKFold:
         return self.n_splits
 
 class MLModelSaver:
-    def __init__(self, model_type:str, regrid:bool, sampling_strategy:str, pca = False, test=False):
+    def __init__(self, model_type:str, regrid:bool, sampling_strategy:str,  pca = False, cv_strategy:str="", test=False):
         self.time_str = time.strftime('%Y-%m-%d_%H:%M:%S')
         results_folder = '/nethome/6281281/Thesis/Results/Classification/'
 
@@ -164,9 +164,12 @@ class MLModelSaver:
             regrid_folder += "_PCA/"
         else:
             regrid_folder += "/"
-        match sampling_strategy:
-            case 'equal class': sampling_folder = "EqualClass/"
-            case 'equal class per time': sampling_folder = "EqualClassPerTime/"
+        if sampling_strategy == "equal class":
+            assert (cv_strategy == "") or (cv_strategy == "StratifiedKFold"), "When using equal class sampling, either set cv_strategy to empty string or to 'StratifiedKFold'."
+            sampling_folder = "EqualClass/"
+        elif sampling_strategy == "equal class per time": 
+            assert cv_strategy != "", "Please specify CV strategy when using equal class per time sampling."
+            sampling_folder = f"EqualClassPerTime/{cv_strategy}/"
         if test:
             self.folder_path = f"{results_folder}{model_type}/{regrid_folder}{sampling_folder}TEST_{self.time_str}/"
         else:
