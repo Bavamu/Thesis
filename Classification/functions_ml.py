@@ -9,33 +9,14 @@ from sklearn.model_selection import ParameterGrid
 from sklearn.model_selection import train_test_split as sk_train_test_split
 
 n_jobs = int(os.environ.get("SLURM_CPUS_PER_TASK", 1))
-#print(f"Using n_jobs = {n_jobs} for parallel processing.")
-
-#------------------------------------------------------------------------------------------------------
-## Functions for data preprocessing and train-test split
-# frac_peri and frac_core are fractions of observations in eddy periphery and core, with respect to all observations (N)
-def train_test_split_lazy(df_core, df_peri, df_out, ratios:list, var_list:list):
-
-    df_peri_train, df_peri_test = df_peri.random_split(ratios, random_state=42)
-    df_core_train, df_core_test = df_core.random_split(ratios, random_state=42)
-    df_out_train, df_out_test = df_out.random_split(ratios, random_state=42)
-    #del df_peri, df_core, df_out
-    
-    df_train = dd.concat([df_peri_train, df_core_train, df_out_train])
-    df_test = dd.concat([df_peri_test, df_core_test, df_out_test])
-
-    other_var = ['lon', 'lat', 'z', 'time'] 
-    X_train = df_train[var_list + other_var]
-    X_test = df_test[var_list + other_var]
-
-    Y_train = df_train['inside_eddy'].astype("int64")#.to_dask_array(lengths=True)
-    Y_test = df_test['inside_eddy'].astype("int64")#.to_dask_array(lengths=True)
-
-    return X_train, X_test, Y_train, Y_test
-
-
-def train_test_split(df, ratios:list):
-    if len(ratios) == 2:
+'''
+Class with methods to split data into train and validation sets. 
+The 'train_validation_split_equal_class' method splits the data into train and validation sets with equal inside eddy class observations. However, it does not guarantee the number of samples at each time is the same in train and validation set. The 'train_validation_split_equalTime' method splits the data into train and validation sets, in which the number of samples per class is the same at each observation. The 'split' method calls either of the two methods based on the specified sampling strategy.
+'''
+class splitter:
+    # Function to split data into train and validation set with equal inside eddy class observation.
+    @classmethod
+    def train_validation_split_equal_class(cls, df, ratios:list):
         train_frac, val_frac = ratios
         df_train, df_val = sk_train_test_split(df, test_size=val_frac, random_state=42, stratify=df['inside_eddy'])
         X_train = df_train.drop(columns=["inside_eddy"])
@@ -43,39 +24,10 @@ def train_test_split(df, ratios:list):
         Y_train = df_train['inside_eddy'].astype("int64")
         Y_val = df_val['inside_eddy'].astype("int64")
         return X_train, X_val, Y_train, Y_val
-    elif len(ratios) == 3:
-        train_frac, test_frac, val_frac = ratios
-        df_train, df_temp = sk_train_test_split(df, test_size=test_frac, random_state=42, stratify=df['inside_eddy'])
-        relative_test_frac = test_frac / (test_frac + val_frac)
-        df_val, df_test = sk_train_test_split(df_temp, test_size=relative_test_frac, random_state=42, stratify=df_temp['inside_eddy'])
-        X_train = df_train.drop(columns=["inside_eddy"])
-        X_val = df_val.drop(columns=["inside_eddy"])
-        Y_train = df_train['inside_eddy'].astype("int64")
-        Y_val = df_val['inside_eddy'].astype("int64")
-        X_test = df_test.drop(columns=["inside_eddy"])
-        Y_test = df_test['inside_eddy'].astype("int64")
-        return X_train, X_val, X_test, Y_train, Y_val, Y_test
-    else:
-        raise ValueError("ratios must be of length 2 or 3.")
 
-def load_preprocessed_data(folder_path:str):
-    X_train = pd.read_parquet(os.path.join(folder_path, 'X_train.parquet'))
-    X_test = pd.read_parquet(os.path.join(folder_path, 'X_test.parquet'))
-    Y_train = pd.read_parquet(os.path.join(folder_path, 'Y_train.parquet'))
-    Y_test = pd.read_parquet(os.path.join(folder_path, 'Y_test.parquet'))
-    return X_train, X_test, Y_train, Y_test
-
-#------------------------------------------------------------------------------------------------------
-## Functions for model training, hyperparameter tuning and validation
-
-class TemporalStratifiedKFold:
-    def __init__(self, n_splits, random_state=42):
-        self.n_splits = n_splits
-        self.random_state = random_state
-        np.random.seed(self.random_state) # Set random seed for reproducibility
-
+    # Function to split data into train and validation sets, in which the number of samples per class is the same at each observation. 
     @classmethod
-    def train_validation_split(cls, df:pd.DataFrame, ratios:list):
+    def train_validation_split_equalTime(cls, df:pd.DataFrame, ratios:list):
         def sample_grouped(df_group, M_train:int):
             #df_group = group
             indices = df_group.index.values
@@ -102,6 +54,23 @@ class TemporalStratifiedKFold:
         Y_val = df_val['inside_eddy'].astype("int64")
 
         return X_train, X_val, Y_train, Y_val
+    
+    @classmethod
+    def split(cls, df, ratios:list, sampling_strategy:str):
+        if sampling_strategy == "equal class":
+            return cls.train_validation_split_equal_class(df, ratios)
+        elif sampling_strategy == "equal class per time":
+            return cls.train_validation_split_equalTime(df, ratios)
+        else:
+            raise ValueError(f"Invalid sampling strategy: {sampling_strategy}. Please choose either 'equal class' or 'equal class per time'.")
+
+#------------------------------------------------------------------------------------------------------
+## Functions for model training, hyperparameter tuning and validation
+class TemporalStratifiedKFold:
+    def __init__(self, n_splits, random_state=42):
+        self.n_splits = n_splits
+        self.random_state = random_state
+        np.random.seed(self.random_state) # Set random seed for reproducibility
 
     def get_block_indices(self, X):
         X = X.reset_index(drop=True) # Ensure indices are from 0 to len(X)-1
