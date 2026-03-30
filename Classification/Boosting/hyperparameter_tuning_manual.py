@@ -5,7 +5,7 @@ import numpy as np
 
 import sys
 sys.path.insert(1, '/nethome/6281281/Thesis/Classification')
-from functions_ml import train_test_split, TemporalStratifiedKFold
+from functions_ml import TemporalStratifiedKFold, splitter
 sys.path.insert(1, '/nethome/6281281/Thesis/')
 from functions import load_obs_dataset
 
@@ -260,7 +260,7 @@ if __name__ == '__main__':
 
         ## Dataset 
         regridded = True
-        sampling_strategy = 'equal class' # 'equal class' or 'equal class per time'
+        sampling_strategy = 'equal class per time' # 'equal class' or 'equal class per time'
         pca = False
 
         variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'Fe_big', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
@@ -280,16 +280,16 @@ if __name__ == '__main__':
         # Boosting settings 
         # Parameter below corresponds to default values hyperparameters. 
         fixed_hyperparameters = {
-                                                        'objective': 'multi:softprob',
-                                                        'num_class': 3,
-                                                        'eval_metric': 'mlogloss',
-                                                        'max_depth': 10,
-                                                        'colsample_bytree': 0.8,
-                                                        'eta': 0.1,
-                                                        'reg_lambda': 1,
-                                                        "tree_method": "hist",  # use "gpu_hist" if available
-                                                        "random_state": 42,
-                                                        }
+                                'objective': 'multi:softprob',
+                                'num_class': 3,
+                                'eval_metric': 'mlogloss',
+                                'max_depth': 10,
+                                'colsample_bytree': 0.8,
+                                'eta': 0.1,
+                                'reg_lambda': 1,
+                                "tree_method": "hist",  # use "gpu_hist" if available
+                                "random_state": 42,
+                                }
         n_trees = 5000 if not test else 5 
         n_jobs_xgb = int(os.environ.get("SLURM_CPUS_PER_TASK", 1))
 
@@ -300,16 +300,18 @@ if __name__ == '__main__':
 
         if test:
                 if cv_parameters["type"] == "StratifiedKFold":
-                        df = df.sample(n=100, random_state=42)
+                        df = df.sample(n=1000, random_state=42)
                 # To test temporal k-fold, select only first 40 obs and randomly sample 4 samples per obs and eddy class (n = 12, m_train = 3, m_val = 1)
                 elif cv_parameters["type"] == "TemporalStratifiedKFold":
                         df = df[df["obs"] < 40]
                         df = df.groupby(["obs", "inside_eddy"]).sample(n=4)
 
-        if cv_parameters["type"] == "StratifiedKFold":
-                X_train, X_val, Y_train, Y_val = train_test_split(df, train_test_ratio)
-        elif cv_parameters["type"] == "TemporalStratifiedKFold":
-                X_train, X_val, Y_train, Y_val = TemporalStratifiedKFold.train_validation_split(df, train_test_ratio)
+        # if cv_parameters["type"] == "StratifiedKFold":
+        #         X_train, X_val, Y_train, Y_val = splitter.train_test_split_equal_class(df, train_test_ratio)
+        # elif cv_parameters["type"] == "TemporalStratifiedKFold":
+        #         X_train, X_val, Y_train, Y_val = TemporalStratifiedKFold.train_test_split_equal_class_per_time(df, train_test_ratio)
+
+        X_train, X_val, Y_train, Y_val = splitter.split(df, train_test_ratio, sampling_strategy)
 
         del df
 

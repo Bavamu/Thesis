@@ -2,7 +2,7 @@
 #
 #SBATCH -J hp_tuning
 #SBATCH -p normal
-#SBATCH -w node04
+#SBATCH -w node08
 #SBATCH -t 3-00:00:00
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=32
