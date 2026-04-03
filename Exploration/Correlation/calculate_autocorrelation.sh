@@ -6,8 +6,8 @@
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=1
 #SBATCH --mem-per-cpu=8G
-#SBATCH -o /nethome/6281281/Thesis/DataExploration/Autocorrelation/calculate_autocorrelation.%j.o
-#SBATCH -e /nethome/6281281/Thesis/DataExploration/Autocorrelation/calculate_autocorrelation.%j.e
+#SBATCH -o /nethome/6281281/Thesis/Exploration/Autocorrelation/logs/calculate_autocorrelation.%j.o
+#SBATCH -e /nethome/6281281/Thesis/Exploration/Autocorrelation/logs/calculate_autocorrelation.%j.e
 
 cd /nethome/6281281/Thesis/Exploration/Autocorrelation/
 
