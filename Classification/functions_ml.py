@@ -9,14 +9,15 @@ from sklearn.model_selection import ParameterGrid
 from sklearn.model_selection import train_test_split as sk_train_test_split
 
 n_jobs = int(os.environ.get("SLURM_CPUS_PER_TASK", 1))
+np.random.seed(42) # Set random seed for reproducibility
 '''
 Class with methods to split data into train and validation sets. 
 The 'train_validation_split_equal_class' method splits the data into train and validation sets with equal inside eddy class observations. However, it does not guarantee the number of samples at each time is the same in train and validation set. The 'train_validation_split_equalTime' method splits the data into train and validation sets, in which the number of samples per class is the same at each observation. The 'split' method calls either of the two methods based on the specified sampling strategy.
 '''
 class splitter:
-    # Function to split data into train and validation set with equal inside eddy class observation.
+    # Function to split data into train and test set with equal inside eddy class observation.
     @classmethod
-    def train_validation_split_equal_class(cls, df, ratios:list):
+    def train_test_split_equal_class(cls, df, ratios:list):
         train_frac, val_frac = ratios
         df_train, df_val = sk_train_test_split(df, test_size=val_frac, random_state=42, stratify=df['inside_eddy'])
         X_train = df_train.drop(columns=["inside_eddy"])
@@ -25,9 +26,9 @@ class splitter:
         Y_val = df_val['inside_eddy'].astype("int64")
         return X_train, X_val, Y_train, Y_val
 
-    # Function to split data into train and validation sets, in which the number of samples per class is the same at each observation. 
+    # Function to split data into train and test sets, in which the number of samples per class is the same at each observation. 
     @classmethod
-    def train_validation_split_equalTime(cls, df:pd.DataFrame, ratios:list):
+    def train_test_split_equal_class_per_time(cls, df:pd.DataFrame, ratios:list):
         def sample_grouped(df_group, M_train:int):
             #df_group = group
             indices = df_group.index.values
@@ -37,7 +38,7 @@ class splitter:
         # Count the number of samples per class per observation
         N_samples = df[(df["obs"] == 0) & (df["inside_eddy"] == 0)].shape[0] # Assuming equal number of samples per obs and class
 
-        # Determine number of samples that should be included in train and validation set 
+        # Determine number of samples that should be included in train and test set 
         # for each class at each obs. 
         m_train = int(np.ceil(ratios[0] * N_samples))
 
@@ -58,13 +59,29 @@ class splitter:
     @classmethod
     def split(cls, df, ratios:list, sampling_strategy:str):
         if sampling_strategy == "equal class":
-            return cls.train_validation_split_equal_class(df, ratios)
+            return cls.train_test_split_equal_class(df, ratios)
         elif sampling_strategy == "equal class per time":
-            return cls.train_validation_split_equalTime(df, ratios)
+            return cls.train_test_split_equal_class_per_time(df, ratios)
         else:
             raise ValueError(f"Invalid sampling strategy: {sampling_strategy}. Please choose either 'equal class' or 'equal class per time'.")
 
 #------------------------------------------------------------------------------------------------------
+# class StratifiedKFoldPerTime:
+#     def __init__(self, n_splits, random_state=42):
+#         self.n_splits = n_splits
+#         self.random_state = random_state
+#         np.random.seed(self.random_state) # Set random seed for reproducibility
+
+#     def get_fold_indices(self, X, Y): 
+#         def sample_grouped(df_group, M_train:int):
+#             #df_group = group
+#             indices = df_group.index.values
+#             np.random.shuffle(indices)
+#             return indices[:M_train]
+
+#         # Count the number of samples per class per observation
+#         N_samples = Y[(X["obs"] == 0) & (Y["inside_eddy"] == 0)].shape[0] # Assuming equal number of samples per obs and class
+
 ## Functions for model training, hyperparameter tuning and validation
 class TemporalStratifiedKFold:
     def __init__(self, n_splits, random_state=42):
@@ -123,41 +140,56 @@ class TemporalStratifiedKFold:
     def get_n_splits(self, X, y=None, groups=None):
         return self.n_splits
 
-class MLModelSaver:
-    def __init__(self, model_type:str, regrid:bool, sampling_strategy:str,  pca = False, cv_strategy:str="", test=False):
+class folderManager:
+    def __init__(self, ml_task:str,  model_type:str, regrid:bool, sampling_strategy:str):
         self.time_str = time.strftime('%Y-%m-%d_%H:%M:%S')
-        results_folder = '/nethome/6281281/Thesis/Results/Classification/'
+        results_folder = '/nethome/6281281/Thesis/Results/'
+
+        assert ml_task in ["Classification", "Clustering"], "Invalid machine learning task. Please choose either 'Classification' or 'Clustering'."
 
         regrid_folder = "Regridded" if regrid else "NotRegridded"
-        if pca:
-            regrid_folder += "_PCA/"
-        else:
-            regrid_folder += "/"
+
         if sampling_strategy == "equal class":
+            self.sampling_strategy = "EqualClass"
+        elif sampling_strategy == "equal class per time":
+             self.sampling_strategy = "EqualClassPerTime"
+
+        self.base_folder = f"{results_folder}{ml_task}/{model_type}/{regrid_folder}/{self.sampling_strategy}/"
+        #self.trained_models_folder = f"{self.base_folder}trained_models/"
+        #self.hp_tuning_folder = f"{self.base_folder}hp_tuning/"
+
+        # If no model name is specified in the methods to save a single model, the name of the model will be the time at which the MLModelSaver class is instantiated. This ensures that the model name is unique and that models are not overwritten when saving multiple models with the same name.
+        self.model_default_name = time.strftime('%Y-%m-%d_%H:%M:%S') 
+
+    def single_model_folder(self, model_name:str=None, add_to_name:str=None):
+        if model_name is None:
+            model_name = self.model_default_name
+        if add_to_name:
+            model_name = f"{model_name}_{add_to_name}"
+        save_path = f"{self.base_folder}trained_models/{model_name}/"
+        return save_path
+    
+    def hp_tuning_folder(self, cv_strategy:str, add_to_name:str=None):
+        if self.sampling_strategy == "equal class":
             assert (cv_strategy == "") or (cv_strategy == "StratifiedKFold"), "When using equal class sampling, either set cv_strategy to empty string or to 'StratifiedKFold'."
-            sampling_folder = "EqualClass/"
-        elif sampling_strategy == "equal class per time": 
+        elif self.sampling_strategy == "equal class per time": 
             assert cv_strategy != "", "Please specify CV strategy when using equal class per time sampling."
-            sampling_folder = f"EqualClassPerTime/{cv_strategy}/"
-        if test:
-            self.folder_path = f"{results_folder}{model_type}/{regrid_folder}{sampling_folder}TEST_{self.time_str}/"
-        else:
-            self.folder_path = f"{results_folder}{model_type}/{regrid_folder}{sampling_folder}{self.time_str}/"
-
+        
+        return f"{self.base_folder}hp_tuning/{cv_strategy}_{add_to_name}/"
+   
+    # Method to save a single trained model. 
     def save_model(self, model):
-        os.makedirs(self.folder_path, exist_ok=True)
-        joblib.dump(model, f"{self.folder_path}model.joblib")
+        joblib.dump(model, f"{self.save_path}model.joblib")
 
-    def save_hp(self, params:dict, accuracy:float=None):
-        os.makedirs(self.folder_path, exist_ok=True)
-        with open(f"{self.folder_path}hyperparameters.txt", "w") as f:
+    # Methods to save a single trained model's hyperparameters to txt. 
+    def save_model_hp(self, params:dict, accuracy:float=None, model_name:str=None):
+        with open(f"{self.save_path}hyperparameters.txt", "w") as f:
             for key, value in params.items():
                 f.write(f"{key}: {value}\n")
-
             if accuracy:
                 f.write(f"\n Accuracy on test data: {accuracy}\n")
 
-    def save_hp_tuning_info_to_txt(self, study, train_test_ratio, accuracy:float=None,  cv_folds:int=None, random_state:int=None, timeout:int|float=None):
+    def save_optuna_hp_tuning_info(self, study, train_test_ratio, accuracy:float=None,  cv_folds:int=None, random_state:int=None, timeout:int|float=None):
         with open(f"{self.folder_path}hp_tuning_info.txt", "w") as f:
             f.write("Hyperparameter Tuning Information\n")
             f.write(f'\t N trials: {len(study.trials)}\n')
@@ -184,7 +216,7 @@ class MLModelSaver:
             if timeout:
                 f.write(f"\n Timeout: {timeout}\n")
 
-    def save_hp_study(self, study):
+    def save_optuna_hp_study(self, study):
         os.makedirs(self.folder_path, exist_ok=True)
         joblib.dump(study, f"{self.folder_path}hp_study.joblib")
 

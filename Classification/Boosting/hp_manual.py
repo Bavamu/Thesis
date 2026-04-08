@@ -5,7 +5,7 @@ import numpy as np
 
 import sys
 sys.path.insert(1, '/nethome/6281281/Thesis/Classification')
-from functions_ml import TemporalStratifiedKFold, splitter
+from functions_ml import TemporalStratifiedKFold, splitter, folderManager
 sys.path.insert(1, '/nethome/6281281/Thesis/')
 from functions import load_obs_dataset
 
@@ -234,29 +234,11 @@ def save_fixed_hp(results_folder, fixed_hp, cv_parameters):
                 for key, value in cv_parameters.items():
                         f.write(f'\t {key}: {value}\n')
 
-def results_folder(model_type:str, regrid:bool, sampling_strategy:str, pca = False, cv_strategy="", test=False):
-    results_folder = '/nethome/6281281/Thesis/Results/Classification/'
-    
-    regrid_folder = "Regridded" if regrid else "NotRegridded"
-    if pca:
-        regrid_folder += "_PCA/"
-    else:
-        regrid_folder += "/"
-    if sampling_strategy == "equal class":
-       assert (cv_strategy == "") or (cv_strategy == "StratifiedKFold"), "When using equal class sampling, either set cv_strategy to empty string or to 'StratifiedKFold'."
-       sampling_folder = "EqualClass/"
-    elif sampling_strategy == "equal class per time": 
-        assert cv_strategy != "", "Please specify CV strategy when using equal class per time sampling."
-        sampling_folder = f"EqualClassPerTime/{cv_strategy}/"
-    if test:
-        return f"{results_folder}{model_type}/{regrid_folder}{sampling_folder}TEST_Hyperparameter_tuning/"
-    else:
-        return f"{results_folder}{model_type}/{regrid_folder}{sampling_folder}Hyperparameter_tuning/"
 
 if __name__ == '__main__':
         #------------------------------------------------------------------------------------------------------
         ### Settings
-        test = False
+        test = True
 
         ## Dataset 
         regridded = False
@@ -300,29 +282,26 @@ if __name__ == '__main__':
 
         if test:
                 if cv_parameters["type"] == "StratifiedKFold":
-                        df = df.sample(n=1000, random_state=42)
+                        df = df.sample(n=10000, random_state=42)
                 # To test temporal k-fold, select only first 40 obs and randomly sample 4 samples per obs and eddy class (n = 12, m_train = 3, m_val = 1)
                 elif cv_parameters["type"] == "TemporalStratifiedKFold":
                         df = df[df["obs"] < 40]
                         df = df.groupby(["obs", "inside_eddy"]).sample(n=4)
-
-        # if cv_parameters["type"] == "StratifiedKFold":
-        #         X_train, X_val, Y_train, Y_val = splitter.train_test_split_equal_class(df, train_test_ratio)
-        # elif cv_parameters["type"] == "TemporalStratifiedKFold":
-        #         X_train, X_val, Y_train, Y_val = TemporalStratifiedKFold.train_test_split_equal_class_per_time(df, train_test_ratio)
 
         X_train, X_val, Y_train, Y_val = splitter.split(df, train_test_ratio, sampling_strategy)
 
         del df
 
         #------------------------------------------------------------------------------------------------------
-        
-        res_folder = results_folder(model_type='XGBoost', regrid=regridded, sampling_strategy=sampling_strategy, pca=pca, cv_strategy=cv_parameters["type"], test=test)
+        # Create folder to save results in.
+        folder_manager = folderManager(ml_task="Classification", model_type="XGBoost", regrid=regridded, sampling_strategy=sampling_strategy)
+
+        if test: 
+                add_to_filename = "manual_TEST"
+        else:
+                add_to_filename = "manual"
+        res_folder = folder_manager.hp_tuning_folder(cv_strategy=cv_parameters["type"], add_to_name=add_to_filename)
         os.makedirs(res_folder, exist_ok=True)
-        
-        ###  One hyperparameter
-        #     tune_hyperparameter(res_folder, hp_name="reg_lambda", hp_values=[0], N_trees=n_trees, fixed_hp=fixed_hyperparameters, cv_par=cv_parameters, X_train=X_train[variables], Y_train=Y_train)
-        #     save_fixed_hp(res_folder, fixed_hyperparameters, cv_parameters)
 
         ### Multiple hyperparameters
         ## Note that below, we exclude eta = 0.1 and reg_lambda = 1, because these are the same as model max_depth = 10

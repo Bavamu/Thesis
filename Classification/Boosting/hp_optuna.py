@@ -131,6 +131,8 @@ if __name__ == '__main__':
         cv.get_block_indices(X_train)
 
     #------------------------------------------------------------------------------------------------------
+    # STILL NEEDS TO BE ADJUSTED TO NEW FOLDER STRUCTURE/FOLDER MANAGER CLASS
+
     ### Machine learning
     # results_classification_folder = '/nethome/6281281/Thesis/Results/Classification/XGBoost/'
     Saver = MLModelSaver(model_type='XGBoost', regrid=regridded, sampling_strategy=sampling_strategy, pca=pca, test=test)
