@@ -85,7 +85,7 @@ def optimize_hyperparameters(X_train, y_train, X_test, y_test, **kwargs):
 
 if __name__ == '__main__':
     ### Settings
-    test = True
+    test = False
 
     ## Dataset 
     regridded = False

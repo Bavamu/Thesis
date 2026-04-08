@@ -259,7 +259,7 @@ if __name__ == '__main__':
         test = False
 
         ## Dataset 
-        regridded = True
+        regridded = False
         sampling_strategy = 'equal class per time' # 'equal class' or 'equal class per time'
         pca = False
 
@@ -327,6 +327,7 @@ if __name__ == '__main__':
         ### Multiple hyperparameters
         ## Note that below, we exclude eta = 0.1 and reg_lambda = 1, because these are the same as model max_depth = 10
         for hp_name, hp_values in zip(["max_depth", "eta", "reg_lambda"], [[6, 8, 10, 15, 20], [0.01, 0.05, 0.1, 0.5], [0, 1, 5, 10]]):
+        #for hp_name, hp_values in zip(["max_depth"], [[2, 4]]):
                 tune_hyperparameter(res_folder, hp_name=hp_name, hp_values=hp_values, N_trees=n_trees, fixed_hp=fixed_hyperparameters, cv_par=cv_parameters, X_train=X_train, Y_train=Y_train, variables=variables)
 
         save_fixed_hp(res_folder, fixed_hyperparameters, cv_parameters)
