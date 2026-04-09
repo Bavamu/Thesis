@@ -45,27 +45,51 @@ parameters["BJ_direct_embedding_random"] = {"data set": "bickley_jet_trajectorie
                                      }
 
 
-parameters["BJ_direct_embedding"] = {"data set": "bickley_jet_trajectories_lowres.npz", # trajectory data set
+# parameters["BJ_direct_embedding"] = {"data set": "/nethome/6281281/Thesis/Clustering/bickley_jet_trajectories.npz", # trajectory data set
+#                                      "domain name": "bickley_jet_domain", # domain
+#                                      "embedding method": "direct embedding", # embedding method
+#                                      "t_select": range(0, 41, 1), # take daily output
+#                                      "n_select": None, # if we reduce to a subset of trajectories
+#                                      "KMeans": False, # if KMeans is performed
+#                                      "MinPts": 80, # MinPts parameter for OPTICS
+#                                      "OPTICS": True, # If OPTICS is performed
+#                                      "optics_params": [["DBSCAN", 58000], # OPTICS clustering results
+#                                                        ["DBSCAN", 38000],
+#                                                        #["DBSCAN", 15000],
+#                                                        ],
+#                                      "ylims": [9000,80000], # y-limit for reachability plots
+#                                      "t_indices": [15, 30], # times (index) for plots
+#                                      "t_labels": ["15 days", "30 days"], # time labels for plots
+#                                     #  "t_indices": [15, 20], # times (index) for plots
+#                                     #  "t_labels": ["15 days", "20 days"], # time labels for plots
+#                                      "markersize": 0.3, # marker size for scatter plots
+#                                      "plot_embedding": False, # if embedding (first two axes) is plotted
+#                                      "plot reachabilities": False,
+#                                      "animation": False,
+#                                      "filename": "./figures/BJ_direct_embedding" # filename of figure
+#                                      } 
+
+parameters["BJ_direct_embedding"] = {"data set": "/nethome/6281281/Thesis/Clustering/bickley_jet_trajectories.npz", # trajectory data set
                                      "domain name": "bickley_jet_domain", # domain
                                      "embedding method": "direct embedding", # embedding method
-                                     "t_select": range(0, 21, 1), # take daily output
+                                     "t_select": range(0, 41, 1), # take daily output
                                      "n_select": None, # if we reduce to a subset of trajectories
                                      "KMeans": False, # if KMeans is performed
                                      "MinPts": 80, # MinPts parameter for OPTICS
                                      "OPTICS": True, # If OPTICS is performed
-                                     "optics_params": [["DBSCAN", 58000], # OPTICS clustering results
-                                                       ["DBSCAN", 38000],
-                                                       ["DBSCAN", 15000]],
+                                     "optics_params": [                                                                 ["DBSCAN", 24000],
+                                                       ],
                                      "ylims": [9000,80000], # y-limit for reachability plots
                                      "t_indices": [15, 30], # times (index) for plots
                                      "t_labels": ["15 days", "30 days"], # time labels for plots
+                                    #  "t_indices": [15, 20], # times (index) for plots
+                                    #  "t_labels": ["15 days", "20 days"], # time labels for plots
                                      "markersize": 0.3, # marker size for scatter plots
                                      "plot_embedding": False, # if embedding (first two axes) is plotted
                                      "plot reachabilities": False,
                                      "animation": False,
                                      "filename": "./figures/BJ_direct_embedding" # filename of figure
                                      } 
-
 
 
 parameters["BJ_MDS"] = {"data set": "/nethome/6281281/Thesis/Classification/Clustering/Wichmann2020/bickley_jet_trajectories_lowres.npz",
@@ -162,7 +186,7 @@ configurations = ["BJ_direct_embedding_random",
                   "Agulhas_MDS_embedding",
                   "Agulhas_network"]
 
-c = "BJ_MDS"
+c = "BJ_direct_embedding" # choose configuration
 
 print("Configuration: ", c)
 P = parameters[c]
@@ -205,7 +229,7 @@ if P["embedding method"] == "network":
     ax.set_title(r'Eigenvalues of $L_r$')
     plt.grid(True)
     ax.plot(range(len(val)), 1-val, 'o', color = "darkslategrey", markersize=2)
-    f.savefig(P["filename"] + "_networkSpectrum", dpi=300)
+    #f.savefig(P["filename"] + "_networkSpectrum", dpi=300)
 
 
 print("Embedding " + P["embedding method"] + " computed.")
@@ -241,7 +265,7 @@ if P["KMeans"]:
             else: plt.yticks([])
             plt.xticks(np.arange(0,25000,5000), np.arange(0,25,5))
         
-    f.savefig(P["filename"] + "_Kmeans", dpi=300)
+    #f.savefig(P["filename"] + "_Kmeans", dpi=300)
     
 
 """
@@ -353,7 +377,7 @@ if P["OPTICS"]:
                 if i == len(labels)-1: plt.xticks(np.arange(0,25000,5000), np.arange(0,25,5))
                 else: plt.xticks([])
                 
-    f.savefig(P["filename"] + "_optics", dpi=300)
+    #f.savefig(P["filename"] + "_optics", dpi=300)
 
 
 """
@@ -381,7 +405,7 @@ if P["plot_embedding"]:
     ax3.set_title("(c) k-Means (K=" + str(P["Kmeans_clusters"]) + ")")
     ax1.set_ylabel("dimension 2")
     plt.tight_layout()
-    f.savefig(P["filename"] + "_embedding", dpi=300)
+    #f.savefig(P["filename"] + "_embedding", dpi=300)
     
     
 """
@@ -393,7 +417,7 @@ if P["plot reachabilities"]:
     particle_data.scatter_position_with_labels(ax, reachability, cbar=True, size=1,
                                                   t=0, cmap = 'inferno', vmax=1000,
                                                   cbartitle = "reachability value (km)")   
-    f.savefig(P["filename"] + "_reachabilities", dpi=300)
+    #f.savefig(P["filename"] + "_reachabilities", dpi=300)
     
 if P["animation"]:
     particle_data = trajectory_data.from_npz(P["data set"],

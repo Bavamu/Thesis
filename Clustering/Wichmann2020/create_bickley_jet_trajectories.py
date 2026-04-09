@@ -43,10 +43,10 @@ def vel(y,t): #2D velocity
     v = U * L * (1./np.cosh(x2/L))**2 * G_x    
     return [u,v]
     
-# tau = 40 * 86400 #days in seconds
-# dt_output = 86400/10 #output every 0.1 days
-tau = 2 * 86400 #days in seconds
+tau = 40 * 86400 #days in seconds
 dt_output = 86400/10 #output every 0.1 days
+# tau = 10 * 86400 #days in seconds
+# dt_output = 86400/10 #output every 0.1 days
 dt_int = 1 #1 second integration time step
 n_it = int(dt_output / dt_int) #index of output
 
@@ -75,22 +75,17 @@ for i in range(len(X0)):
     trajectories_y[i] = sol[:,1][::n_it]
 
 ## Save to npz file.
-# np.savez("E:\\OneDrive - Universiteit Utrecht\\Natuurkunde\\Master\\Thesis\\Code_Wichmann2020\\bickley_jet_trajectories_lowres", drifter_longitudes = trajectories_x, 
-#           drifter_latitudes = trajectories_y, drifter_time = [])
+np.savez("bickley_jet_trajectories", drifter_longitudes = trajectories_x, 
+      drifter_latitudes = trajectories_y, drifter_time = [])
 
 ## Convert to xarray dataset and save as netcdf file.
 # import xarray as xr
 
-# r0 = 6371.
-# a = np.pi/180.
-# z_ = np.zeros_like(trajectories_y) # dummy variable for z coordinate
-# for traj in range(trajectories_y.shape[0]):
-#     z_[traj] = r0 * np.sin(a * la)
-
 # ds = xr.Dataset(
 #     data_vars = dict(
-#         lon = (["trajectory", "time"], trajectories_x),
-#         lat = (["trajectory", "time"], trajectories_y),
-#         z = (["trajectory", "time"], z_),
+#         x = (["trajectory", "time"], trajectories_x),
+#         y = (["trajectory", "time"], trajectories_y),
 #     ),
 # )
+
+# ds.to_netcdf("bickley_jet_trajectories.nc")
