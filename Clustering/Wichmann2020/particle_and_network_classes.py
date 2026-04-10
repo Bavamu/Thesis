@@ -28,6 +28,8 @@ import matplotlib.animation as animation
 from scipy.spatial.distance import pdist, squareform
 
 
+
+
 class domain(object):
     """
     Class containing the plotting domain
@@ -126,7 +128,7 @@ class trajectory_data(object):
         - labels: colors
         - size: markersize in plot
         - cmap: colormap
-        - norm: norm for colorbar
+        - norm: norm for colorbarh
         - land: True if land is to be filled in plot
         - cbar: Plots cbar for True
         - random_shuffle: if True, randomly shuffle particles and labels such that 
@@ -138,6 +140,7 @@ class trajectory_data(object):
         lon_plot = np.array([lo[t] for lo in self.drifter_longitudes])
         lat_plot = np.array([lo[t] for lo in self.drifter_latitudes])
         
+        np.random.seed(42)
         if random_shuffle:
             indices = np.array(range(len(lon_plot)))
             np.random.shuffle(indices)

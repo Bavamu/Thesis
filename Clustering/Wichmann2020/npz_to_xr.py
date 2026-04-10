@@ -25,8 +25,8 @@ X_xr = xr.Dataset(
         x = (["trajectory", "obs"], X_embedding[:, 0:41]),
         y = (["trajectory", "obs"], X_embedding[:, 41:82]),
         z = (["trajectory", "obs"], X_embedding[:, 82:124]),
-        lon = (["trajectory", "obs"], lon[:, ::10]),
-        lat = (["trajectory", "obs"], lat[:, ::10])
+        lon = (["trajectory", "obs"], particle_data.drifter_longitudes),
+        lat = (["trajectory", "obs"], particle_data.drifter_latitudes)
     ),
 )
 

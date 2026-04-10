@@ -126,7 +126,7 @@ def plot_reachability(ax, labels, optics_clustering, params):
 # Method to plot clusters 
 # lon, lat should be 1D arrays (N,)
 def plot_clusters(ax, lon, lat, labels, size = 4, cmap=None,
-                                         cbar=False, cbartitle="", alpha=0.6, vmax=None):
+                                         cbar=False, cbartitle="", random_shuffle=True, alpha=0.6, vmax=None, **kwargs):
     bounds = np.arange(-.5,np.max(labels)+1.5,1)
     norm = matplotlib.colors.BoundaryNorm(bounds, len(bounds))
 
@@ -134,9 +134,23 @@ def plot_clusters(ax, lon, lat, labels, size = 4, cmap=None,
     Labels_noise = ["lightgray"] * len(labels)
     Labels_noise =  np.ma.masked_where(labels >= 0, Labels_noise, copy=True)
 
-    ax.scatter(lon, lat, s=size, c=Labels_clusters, alpha=alpha) 
+    np.random.seed(42)
+    if random_shuffle:
+            indices = np.array(range(len(lon)))
+            np.random.shuffle(indices)
+            lon = lon[indices]
+            lat = lat[indices]
+            #labels = labels[indices]
+            Labels_clusters = Labels_clusters[indices]
+            Labels_noise = Labels_noise[indices]
+
+    ax.scatter(lon, lat, s=size, c=Labels_clusters, cmap="tab20", alpha=alpha) 
     ax.scatter(lon, lat, s=size, c=Labels_noise, alpha=alpha) 
 
+    r0 = 6371.
+    (minlon_plot, maxlon_plot, minlat_plot, maxlat_plot) = (0., np.pi * r0, -3000, 3000)
+    ax.set_xlim([minlon_plot, maxlon_plot])
+    ax.set_ylim([minlat_plot, maxlat_plot])
     # if cmap == None: p = ax.scatter(lon, lat, s=size, c=labels, alpha=alpha)   
     # else:  p = ax.scatter(lon, lat, s=size, c=labels, cmap = cmap, norm=norm, 
     #                         alpha=alpha, vmax=vmax)   
@@ -184,7 +198,6 @@ X = embedder.direct(ds, ["x", "y", "z"])
 optics_par = {"mode": "dbscan", "eps": 24000} # Direct embedding
 
 optics_clustering, labels = Optics_cluster(X, MinPts=80, params=optics_par)
-
 
 
 #%%
