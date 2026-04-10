@@ -1,6 +1,7 @@
 # Script to train a boosting classifier given a specific set of hyperparameters.
 import os
 import pandas as pd
+import numpy as np
 
 import sys
 sys.path.insert(1, '/nethome/6281281/Thesis/Classification')
@@ -17,14 +18,14 @@ sys.path.insert(1, '/nethome/6281281/Thesis/')
 from functions import load_obs_dataset
 
 
-def train(X_train, Y_train, X_val, Y_val, fixed_hp:dict, n:int, **kwargs):
+def train(X_train, Y_train, X_val, Y_val, fixed_hp:dict, n_pcs:np.ndarray, **kwargs):
 
     n_jobs_cv = kwargs.get("n_jobs_cv", 1)
     n_jobs_xgb = kwargs.get("n_jobs_xgb", int(os.environ.get("SLURM_CPUS_PER_TASK", 1)))  # Use number of physical cores
     fixed_hp["n_jobs"] = n_jobs_xgb
     
     results = []
-    for i in range(1, n + 1):
+    for i in n_pcs:
         clf = XGBClassifier(**fixed_hp)
         clf.fit(
                 X_train[:, :i], Y_train,
@@ -33,7 +34,7 @@ def train(X_train, Y_train, X_val, Y_val, fixed_hp:dict, n:int, **kwargs):
         accuracy = get_accuracy(clf, X_val[:, :i], Y_val)
 
         ## Get CV log loss & accuracy
-        score_dict = cross_validate(clf, X_train, Y_train, scoring=['neg_log_loss', 'accuracy'], cv=cv, n_jobs=n_jobs_cv)
+        score_dict = cross_validate(clf, X_train[:, :i], Y_train, scoring=['neg_log_loss', 'accuracy'], cv=cv, n_jobs=n_jobs_cv)
         score = -score_dict['test_neg_log_loss'].mean()  # Use mean log loss across folds as optimization metric
         acc = score_dict['test_accuracy'].mean()  # Get mean accuracy across folds for reference
 
@@ -68,7 +69,7 @@ if __name__ == '__main__':
         regridded = True
         sampling_strategy = 'equal class per time' # 'equal class' or 'equal class per time'
 
-        n_pca_components = 10
+        n_pca_components = np.arange(11, 31, 1)
 
         add_to_filename = ""
 
@@ -146,7 +147,7 @@ if __name__ == '__main__':
         ## Train models on n PCA components
         results_df = train(pcs_train, Y_train, pcs_val, Y_val, fixed_hyperparameters, n_pca_components, 
                                n_jobs_cv=4,
-                               n_jobs_xgb=4)
+                               n_jobs_xgb=8)
         
         ## Save results
         results_df.to_csv(os.path.join(res_folder, f'accuracies.csv'), index=False)

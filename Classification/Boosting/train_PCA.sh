@@ -2,9 +2,10 @@
 #
 #SBATCH -J boosting_PCA
 #SBATCH -p normal
+#SBATCH -w node07
 #SBATCH -t 3-00:00:00
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=16
+#SBATCH --cpus-per-task=32
 #SBATCH --mem-per-cpu=4G
 #SBATCH -o /nethome/6281281/Thesis/boosting_PCA.%j.o
 #SBATCH -e /nethome/6281281/Thesis/boosting_PCA.%j.e
