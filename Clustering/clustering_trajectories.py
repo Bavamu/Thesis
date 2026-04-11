@@ -144,9 +144,10 @@ def plot_clusters(ax, lon, lat, labels, size = 4, cmap=None,
             Labels_clusters = Labels_clusters[indices]
             Labels_noise = Labels_noise[indices]
 
-    ax.scatter(lon, lat, s=size, c=Labels_clusters, cmap="tab20", alpha=alpha) 
+    ax.scatter(lon, lat, s=size, c=Labels_clusters, cmap="tab20", norm=norm, alpha=alpha) 
     ax.scatter(lon, lat, s=size, c=Labels_noise, alpha=alpha) 
 
+    # Bickley jet specific settings
     r0 = 6371.
     (minlon_plot, maxlon_plot, minlat_plot, maxlat_plot) = (0., np.pi * r0, -3000, 3000)
     ax.set_xlim([minlon_plot, maxlon_plot])
@@ -186,32 +187,35 @@ ds = xr.open_dataset("/nethome/6281281/Thesis/Clustering/bickley_jet_trajectorie
 
 ### Embedding
 ## Direct embedding
-X = embedder.direct(ds, ["x", "y", "z"])
+#X = embedder.direct(ds, ["x", "y", "z"])
 ## MDS embedding
-# eig, X = embedder.MDS(ds, ["x", "y"], M=2)
+eig, X = embedder.MDS(ds, ["x", "y", "z"], M=2)
 
 #%%
 ## Clustering
 # Kmeans clustering
-#labels = KMeans_cluster(X, n_clusters=3)
-# Optics clustering
-optics_par = {"mode": "dbscan", "eps": 24000} # Direct embedding
+labels = KMeans_cluster(X, n_clusters=8)
 
-optics_clustering, labels = Optics_cluster(X, MinPts=80, params=optics_par)
+fig, ax = plt.subplots(figsize=(8, 6))
+t_index = 15 # index of time step to plot
+plot_clusters(ax, ds.lon.values[:, t_index], ds.lat.values[:, t_index], labels, cmap = "tab20", random_shuffle=False)
+plt.tight_layout()
+#ax.set_ylim(-2.3E3, 2.3E3)
+fig.savefig('/nethome/6281281/Thesis/Clustering/Test_myCode_Bickley_MDS_Kmeans.png', dpi=300)
+
 
 
 #%%
+# Test OPTICS
+optics_par = {"mode": "dbscan", "eps": 7000} # Direct embedding
+
+optics_clustering, labels = Optics_cluster(X, MinPts=80, params=optics_par)
+
 fig, axs = plt.subplots(1,2, figsize=(12, 5))
 t_index = 15 # index of time step to plot
 plot_reachability(axs[0], labels, optics_clustering, optics_par)
-plot_clusters(axs[1], ds.lon.values[:, t_index], ds.lat.values[:, t_index], labels, cmap = "tab20")
+plot_clusters(axs[1], ds.lon.values[:, t_index], ds.lat.values[:, t_index], labels, cmap = "tab20", random_shuffle=False)
 plt.tight_layout()
-axs[1].set_ylim(-2.3E3, 2.3E3)
-fig.savefig('/nethome/6281281/Thesis/Clustering/clusters_test.png', dpi=300)
+#axs[1].set_ylim(-2.3E3, 2.3E3)
+fig.savefig('/nethome/6281281/Thesis/Clustering/Test_myCode_Bickley_MDS_DBSCAN.png', dpi=300)
 
-# obs = -1 # index of time step to plot
-# fig, ax = plt.subplots(figsize=(10, 6))
-# #plot_clusters(ax, ds.lon.values[:, obs], ds.lat.values[:, obs], labels=labels, cmap = "tab20")
-# plot_clusters(ax, ds.x.values[:, obs], ds.y.values[:, obs], labels=labels, cmap = "tab20")
-# fig.savefig('/nethome/6281281/Thesis/clusters_test.png', dpi=300)
-# %%

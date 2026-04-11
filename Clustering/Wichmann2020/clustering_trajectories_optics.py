@@ -79,7 +79,7 @@ parameters["BJ_direct_embedding"] = {"data set": "/nethome/6281281/Thesis/Cluste
                                      "OPTICS": True, # If OPTICS is performed
                                      "optics_params": [                                                                 ["DBSCAN", 24000],
                                                        ],
-                                     "ylims": [9000,80000], # y-limit for reachability plots
+                                     "ylims": [9000,30000], # y-limit for reachability plots
                                      "t_indices": [15, 30], # times (index) for plots
                                      "t_labels": ["15 days", "30 days"], # time labels for plots
                                     #  "t_indices": [15, 20], # times (index) for plots
@@ -92,18 +92,38 @@ parameters["BJ_direct_embedding"] = {"data set": "/nethome/6281281/Thesis/Cluste
                                      } 
 
 
-parameters["BJ_MDS"] = {"data set": "/nethome/6281281/Thesis/Classification/Clustering/Wichmann2020/bickley_jet_trajectories_lowres.npz",
+# parameters["BJ_MDS"] = {"data set": "/nethome/6281281/Thesis/Clustering/Wichmann2020/bickley_jet_trajectories_lowres.npz",
+#                                     "domain name": "bickley_jet_domain",
+#                                     "embedding method": "MDS",
+#                                     "MDS_dim": 2, # embedding dimension for classical MDS
+#                                     "t_select": range(0,21,1),
+#                                     "n_select": None,
+#                                     "KMeans": True,
+#                                     "Kmeans_clusters": 8,
+#                                     "OPTICS": True,
+#                                     "MinPts": 80,
+#                                     "optics_params": [["DBSCAN", 1000]],
+#                                     "ylims": [0,10000],
+#                                     "t_indices": [15, 30],
+#                                     "t_labels": ["15 days", "30 days"],
+#                                     "markersize": 0.3,
+#                                     "plot_embedding": True,
+#                                     "plot reachabilities": False,
+#                                     "animation": False,
+#                                     "filename": "./figures/BJ_cMDS"}
+
+parameters["BJ_MDS"] = {"data set": "/nethome/6281281/Thesis/Clustering/bickley_jet_trajectories.npz",
                                     "domain name": "bickley_jet_domain",
                                     "embedding method": "MDS",
                                     "MDS_dim": 2, # embedding dimension for classical MDS
-                                    "t_select": range(0,21,1),
+                                    "t_select": range(0,41,1),
                                     "n_select": None,
                                     "KMeans": True,
                                     "Kmeans_clusters": 8,
                                     "OPTICS": True,
                                     "MinPts": 80,
-                                    "optics_params": [["DBSCAN", 1000]],
-                                    "ylims": [0,10000],
+                                    "optics_params": [["DBSCAN", 7000]],
+                                    "ylims": [0,14000],
                                     "t_indices": [15, 30],
                                     "t_labels": ["15 days", "30 days"],
                                     "markersize": 0.3,
@@ -186,7 +206,7 @@ configurations = ["BJ_direct_embedding_random",
                   "Agulhas_MDS_embedding",
                   "Agulhas_network"]
 
-c = "BJ_direct_embedding" # choose configuration
+c = "BJ_MDS" # choose configuration
 
 print("Configuration: ", c)
 P = parameters[c]
@@ -291,6 +311,11 @@ if P["OPTICS"]:
                                                ordering=ordering, eps=c)
         l = np.array([li % 20 if li>=0 else li for li in l])
         labels.append(l) #cmap with 20 colors
+
+    # Remove
+    # plt.figure()
+    # plt.scatter(range(len(reachability)), reachability[ordering])
+    # plt.savefig("test.png", dpi=300)
     
     norms = []
     for l in labels:
