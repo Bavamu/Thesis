@@ -4,6 +4,7 @@ import matplotlib
 import matplotlib.colors
 import xarray as xr
 import sys
+import os
 
 from sklearn.cluster import KMeans, OPTICS, cluster_optics_xi, cluster_optics_dbscan
 
@@ -11,6 +12,15 @@ from scipy.spatial.distance import pdist, squareform
 
 sys.path.insert(1, '/nethome/6281281/Thesis/')
 from functions import load_prep_traj_dataset
+from math import radians
+
+np.random.seed(42)
+
+#%%
+# Function to z-scale all variables in an xarray dataset.
+def z_scale_xarr(xarr):
+    xarr_scaled = (xarr - xarr.mean()) / xarr.std()
+    return xarr_scaled
 
 class embedder: 
     # Method to directly embed trajectories in terms of coordinates.
@@ -115,9 +125,13 @@ def plot_reachability(ax, labels, optics_clustering, params):
             print_b = ""
         else:
             print_b = print_b + r"$\cdot$"
+    else:
+        print_b = str(par_value)
 
-    ax.set_title(params["mode"] + "-clustering, " +  par_label + ' = ' + print_b + r"$10^6$ km", size=10)
-    ax.set_ylabel(r"$r(p_i)\; (10^3$ km)")
+    #ax.set_title(params["mode"] + "-clustering, " +  par_label + ' = ' + print_b + r"$10^6$ km", size=10)
+    #ax.set_ylabel(r"$r(p_i)\; (10^3$ km)")
+    ax.set_title(params["mode"] + "-clustering, " +  par_label + ' = ' + print_b, size=10)
+    ax.set_ylabel(r"$r(p_i)$")
     
     ax.set_xlabel(r"$i$")
     ax.tick_params(labelsize=8)
@@ -146,12 +160,14 @@ def plot_clusters(ax, lon, lat, labels, size = 4, cmap=None,
 
     ax.scatter(lon, lat, s=size, c=Labels_clusters, cmap="tab20", norm=norm, alpha=alpha) 
     ax.scatter(lon, lat, s=size, c=Labels_noise, alpha=alpha) 
+    ax.set_xlabel(r"Longitude [°]")
+    ax.set_ylabel(r"Latitude [°]")
 
     # Bickley jet specific settings
-    r0 = 6371.
-    (minlon_plot, maxlon_plot, minlat_plot, maxlat_plot) = (0., np.pi * r0, -3000, 3000)
-    ax.set_xlim([minlon_plot, maxlon_plot])
-    ax.set_ylim([minlat_plot, maxlat_plot])
+    # r0 = 6371.
+    # (minlon_plot, maxlon_plot, minlat_plot, maxlat_plot) = (0., np.pi * r0, -3000, 3000)
+    # ax.set_xlim([minlon_plot, maxlon_plot])
+    # ax.set_ylim([minlat_plot, maxlat_plot])
     # if cmap == None: p = ax.scatter(lon, lat, s=size, c=labels, alpha=alpha)   
     # else:  p = ax.scatter(lon, lat, s=size, c=labels, cmap = cmap, norm=norm, 
     #                         alpha=alpha, vmax=vmax)   
@@ -160,62 +176,193 @@ def plot_clusters(ax, lon, lat, labels, size = 4, cmap=None,
     #     cbar = plt.colorbar(p, shrink=.8, aspect=10, orientation='horizontal', extend='max')
     #     cbar.set_label(cbartitle)
 
-
+def plot_MDS_embedding(ax, X_embedding, labels=None, size=0.008):
+    if labels is None:
+        ax.scatter(X_embedding[:,0]/1E3, X_embedding[:,1]/1E3, c = "lightgrey", 
+                    marker="o", s=size)
+    else:
+        bounds = np.arange(-.5,np.max(labels)+1.5,1)
+        norm = matplotlib.colors.BoundaryNorm(bounds, len(bounds))
+        Labels_clusters = np.ma.masked_where(labels <0, labels, copy=True)
+        Labels_noise = ["lightgray"] * len(labels)
+        Labels_noise =  np.ma.masked_where(labels >= 0, Labels_noise, copy=True)
+        ax.scatter(X_embedding[:,0]/1E3, X_embedding[:,1]/1E3, 
+                   c = Labels_clusters, 
+                   marker="o", s=size, cmap = 'tab20', norm=norm)
+        
+    ax.set_xlabel(r"Dimension 1")
+    ax.set_ylabel(r"Dimension 2")
+#%%
 
 ## Test: 
 ### Settings
-test = True
+test = False
 
 ## Dataset 
 regridded = True
 date = "2020-01-01"
 
-#variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'Fe_big', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
+variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'Fe_big', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
 
 #variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso']
 
 #--------------------------------------------------------------------------------------
-# Open dataset 
-#ds = load_prep_traj_dataset(regrid=regridded, date=date) 
+## Use data set preprocessed trajectories
+# ds = load_prep_traj_dataset(regrid=regridded, date=date) 
 
-# if test:
-#     ds = ds.isel(trajectory=slice(0, 10000)) # Use only first 10 trajectories for testing
+## Use data set with randomly sampled trajectories from entire LB
+ds = xr.open_dataset('/nethome/6281281/Thesis/Clustering/LB_random.nc')
 
 #--------------------------------------------------------------------------------------
-## Test on 2D Bickley jet trajectories
-ds = xr.open_dataset("/nethome/6281281/Thesis/Clustering/bickley_jet_trajectories_lowres.nc")#.isel(trajectory=slice(0, 10)) # Use only first 10 trajectories for testing
+# TEST LB BASED ON VARIABLES
+
+# Z-scale all variables before embedding
+ds[variables] = z_scale_xarr(ds[variables])
 
 ### Embedding
 ## Direct embedding
-#X = embedder.direct(ds, ["x", "y", "z"])
+#X = embedder.direct(ds, variables)
 ## MDS embedding
-eig, X = embedder.MDS(ds, ["x", "y", "z"], M=2)
+eig, X = embedder.MDS(ds, variables, M=2)
 
 #%%
+## Plot trajectories in embedding space
+fig, ax = plt.subplots(figsize=(8, 6))
+plot_MDS_embedding(ax, X, size=0.08)
+ax.set_xlim(-0.2, 0.2)
+ax.set_ylim(-0.15, 0.1)
+fig.tight_layout()
+fig.savefig('/nethome/6281281/Thesis/Clustering/test_LB_MDS_space_variables.png', dpi=300)
+
 ## Clustering
 # Kmeans clustering
-labels = KMeans_cluster(X, n_clusters=8)
+# labels = KMeans_cluster(X, n_clusters=2)
 
-fig, ax = plt.subplots(figsize=(8, 6))
-t_index = 15 # index of time step to plot
-plot_clusters(ax, ds.lon.values[:, t_index], ds.lat.values[:, t_index], labels, cmap = "tab20", random_shuffle=False)
-plt.tight_layout()
-#ax.set_ylim(-2.3E3, 2.3E3)
-fig.savefig('/nethome/6281281/Thesis/Clustering/Test_myCode_Bickley_MDS_Kmeans.png', dpi=300)
-
-
+# fig, ax = plt.subplots(figsize=(8, 6))
+# t_index = 15 # index of time step to plot
+# plot_clusters(ax, ds.lon.values[:, t_index], ds.lat.values[:, t_index], labels, cmap = "tab20", random_shuffle=False)
+# plt.tight_layout()
+# ax.set_ylim(-2.3E3, 2.3E3)
+# fig.savefig('/nethome/6281281/Thesis/Clustering/Test_myCode_Bickley_MDS_Kmeans.png', dpi=300)
 
 #%%
-# Test OPTICS
-optics_par = {"mode": "dbscan", "eps": 7000} # Direct embedding
+# OPTICS
+optics_par = {"mode": "dbscan", "eps": 6.5} 
 
 optics_clustering, labels = Optics_cluster(X, MinPts=80, params=optics_par)
+reachability = optics_clustering.reachability_
+ordering = optics_clustering.ordering_
 
+# Simple reachability plot to estimate right value for eps
+fig, ax = plt.subplots(figsize=(8, 6))
+ax.scatter(range(len(reachability)), reachability[ordering], s=0.1)
+ax.set_ylim(-0.1, 15)
+
+#%%
 fig, axs = plt.subplots(1,2, figsize=(12, 5))
 t_index = 15 # index of time step to plot
 plot_reachability(axs[0], labels, optics_clustering, optics_par)
 plot_clusters(axs[1], ds.lon.values[:, t_index], ds.lat.values[:, t_index], labels, cmap = "tab20", random_shuffle=False)
 plt.tight_layout()
-#axs[1].set_ylim(-2.3E3, 2.3E3)
-fig.savefig('/nethome/6281281/Thesis/Clustering/Test_myCode_Bickley_MDS_DBSCAN.png', dpi=300)
+axs[0].set_ylim(-0.1, 15)
+fig.savefig('/nethome/6281281/Thesis/Clustering/test_LB_OPTICS_DBSCAN_reachability_variables.png', dpi=300)
 
+#--------------------------------------------------------------------------------------
+# TEST LB BASED ON COORDINATES
+
+# ## Convert lon, lat to distances to reference point (middle LB)
+# lon_ref = 3.0  # Set your reference longitude
+# lat_ref = 69.5  # Set your reference latitude
+
+# lon1, lat1 = radians(lon_ref), radians(lat_ref)
+
+# # Distance in x-direction (longitudinal)
+# dx = 6371.0E3 * np.cos(lat1) * (np.radians(ds.lon.values) - lon1)
+
+# # Distance in y-direction (latitudinal)
+# dy = 6371.0E3 * (np.radians(ds.lat.values) - lat1)
+
+# ds['x'] = xr.DataArray(dx, dims=ds.lon.dims, coords=ds.lon.coords)
+# ds['y'] = xr.DataArray(dy, dims=ds.lat.dims, coords=ds.lat.coords)
+
+# ### Embedding
+# ## Direct embedding
+# #X = embedder.direct(ds, ["x", "y", "z"])
+# ## MDS embedding
+# eig, X = embedder.MDS(ds, ["x", "y", "z"], M=2)
+
+# ## Plot trajectories in embedding space
+# fig, ax = plt.subplots(figsize=(8, 6))
+# plot_MDS_embedding(ax, X, size=0.08)
+# ax.set_xlim(-6000, 7500)
+# ax.set_ylim(-6000, 7000)
+# plt.tight_layout()
+
+# ## Clustering
+# # Kmeans clustering
+# labels = KMeans_cluster(X, n_clusters=2)
+
+# fig, ax = plt.subplots(figsize=(8, 6))
+# t_index = 15 # index of time step to plot
+# plot_clusters(ax, ds.lon.values[:, t_index], ds.lat.values[:, t_index], labels, cmap = "tab20", random_shuffle=False)
+# plt.tight_layout()
+# ax.set_ylim(-2.3E3, 2.3E3)
+# fig.savefig('/nethome/6281281/Thesis/Clustering/Test_myCode_Bickley_MDS_Kmeans.png', dpi=300)
+
+# # #%%
+# # # Test OPTICS
+# optics_par = {"mode": "dbscan", "eps": 0.35E6} 
+
+# optics_clustering, labels = Optics_cluster(X, MinPts=80, params=optics_par)
+# reachability = optics_clustering.reachability_
+# ordering = optics_clustering.ordering_
+
+
+# fig, axs = plt.subplots(1,2, figsize=(12, 5))
+# t_index = 15 # index of time step to plot
+# plot_reachability(axs[0], labels, optics_clustering, optics_par)
+# plot_clusters(axs[1], ds.lon.values[:, t_index], ds.lat.values[:, t_index], labels, cmap = "tab20", random_shuffle=False)
+# plt.tight_layout()
+# axs[0].set_ylim(-0.1, 1E6)
+# fig.savefig('/nethome/6281281/Thesis/Clustering/test_LB_OPTICS_DBSCAN_reachability_coordinates.png', dpi=300)
+
+#--------------------------------------------------------------------------------------
+# ## BICKLEY JET TRAJECTORY TESTS
+# ds = xr.open_dataset("/nethome/6281281/Thesis/Clustering/bickley_jet_trajectories_lowres.nc")#.isel(trajectory=slice(0, 10)) # Use only first 10 trajectories for testing
+
+# ### Embedding
+# ## Direct embedding
+# #X = embedder.direct(ds, ["x", "y", "z"])
+# ## MDS embedding
+# eig, X = embedder.MDS(ds, ["x", "y", "z"], M=2)
+
+# #%%
+# ## Clustering
+# # Kmeans clustering
+# labels = KMeans_cluster(X, n_clusters=8)
+
+# fig, ax = plt.subplots(figsize=(8, 6))
+# t_index = 15 # index of time step to plot
+# plot_clusters(ax, ds.lon.values[:, t_index], ds.lat.values[:, t_index], labels, cmap = "tab20", random_shuffle=False)
+# plt.tight_layout()
+# #ax.set_ylim(-2.3E3, 2.3E3)
+# fig.savefig('/nethome/6281281/Thesis/Clustering/Test_myCode_Bickley_MDS_Kmeans.png', dpi=300)
+
+
+
+# #%%
+# # Test OPTICS
+# optics_par = {"mode": "dbscan", "eps": 7000} # Direct embedding
+
+# optics_clustering, labels = Optics_cluster(X, MinPts=80, params=optics_par)
+
+# fig, axs = plt.subplots(1,2, figsize=(12, 5))
+# t_index = 15 # index of time step to plot
+# plot_reachability(axs[0], labels, optics_clustering, optics_par)
+# plot_clusters(axs[1], ds.lon.values[:, t_index], ds.lat.values[:, t_index], labels, cmap = "tab20", random_shuffle=False)
+# plt.tight_layout()
+# #axs[1].set_ylim(-2.3E3, 2.3E3)
+# fig.savefig('/nethome/6281281/Thesis/Clustering/Test_myCode_Bickley_MDS_DBSCAN.png', dpi=300)
+
+
+# %%
