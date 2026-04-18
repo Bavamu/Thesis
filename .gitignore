@@ -3,6 +3,7 @@
 /Parcels_simulations
 /__pycache__
 /Classification/__pycache__
+/nethome/6281281/Thesis/Classification/Clustering/Wichmann2020
 *.jpg
 *.png
 *.gif
@@ -12,3 +13,5 @@
 *.pyc
 *.joblib
 *.csv
+*.nc
+*.npy
