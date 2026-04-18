@@ -26,12 +26,12 @@ def save_model_hp(save_path: str, params: dict, accuracy: float = None, model_na
 if __name__ == '__main__':
         #------------------------------------------------------------------------------------------------------
         ### Settings
-        test = True
+        test = False
 
         ## Dataset 
-        regridded = True
-        sampling_strategy = 'equal class' # 'equal class' or 'equal class per time'
-        cv_strategy = "StratifiedKFold" #"StratifiedKFold" or "TemporalStratifiedKFold". This parameter is only used to save the model to the correct folder
+        regridded = os.environ.get("REGRIDDED", "True").lower() == "true"  # True or False. Whether to use the regridded dataset or the original one. The regridded dataset has a coarser spatial resolution and is used for the main analysis, while the original dataset has a finer spatial resolution and is used for testing and debugging. 
+        sampling_strategy = os.environ.get("SAMPLING_STRATEGY", "equal class per time")
+        #cv_strategy = "StratifiedKFold" #"StratifiedKFold" or "TemporalStratifiedKFold". This parameter is only used to save the model to the correct folder
         pca = False
 
         add_to_filename = ""
@@ -48,11 +48,11 @@ if __name__ == '__main__':
                 'objective': 'multi:softprob',
                 'num_class': 3,
                 'eval_metric': 'mlogloss',
-                'max_depth': 9,
-                'n_estimators': 10,
-                'colsample_bytree': 0.8420682026174398,
-                'eta': 0.054011719000642104,
-                'reg_lambda': 15.831881297525936,
+                'max_depth': 10,
+                'n_estimators': 190,
+                'colsample_bytree': 0.8,
+                'eta': 0.1,
+                'reg_lambda': 1.0,
                 "tree_method": "hist",  # use "gpu_hist" if available
                 "n_jobs": int(os.environ.get("SLURM_CPUS_PER_TASK", 1)),
                 "random_state": 42,
@@ -64,7 +64,9 @@ if __name__ == '__main__':
         df = load_obs_dataset(regrid=regridded, sampling_strategy=sampling_strategy, date="2020-01-01", pca=pca)
 
         if test:
-                df = df.sample(n=1000, random_state=42)
+                param["n_estimators"] = 10
+                param["max_depth"] = 3
+                df = df.sample(n=10000, random_state=42)
 
         X_train, X_val, Y_train, Y_val = splitter.split(df, train_test_ratio, sampling_strategy)
         del df
@@ -75,7 +77,7 @@ if __name__ == '__main__':
 
         add_to_filename += "TEST" if test else add_to_filename
 
-        res_folder = folder_manager.single_model_folder()
+        res_folder = folder_manager.single_model_folder(add_to_name=add_to_filename)
         os.makedirs(res_folder, exist_ok=True)
 
         ## Train model
@@ -88,5 +90,9 @@ if __name__ == '__main__':
 
         accuracy = get_accuracy(clf, X_val[variables], Y_val)
 
+        # Problem: using XGBClassifier in a sklearn pipeline causes an error when trying to save the model with joblib, because XGBClassifier does not have the attribute "_estimator_type" that is required for sklearn classifiers.
+        # Solution: add the attribute "_estimator_type" to the XGBClassifier object before saving the model. This is a workaround and should be done with caution, as it may cause issues
+        #clf._estimator_type = "classifier"
+        clf.save_model(f"{res_folder}model.json")
         save_model_hp(res_folder, param, accuracy=accuracy)
 

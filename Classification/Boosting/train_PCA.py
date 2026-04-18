@@ -63,7 +63,7 @@ def save_fixed_hp(results_folder, fixed_hp, cv_parameters):
 if __name__ == '__main__':
         #------------------------------------------------------------------------------------------------------
         ### Settings
-        test = False
+        test = True
 
         ## Dataset 
         regridded = True

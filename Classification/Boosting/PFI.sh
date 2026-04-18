@@ -2,7 +2,7 @@
 #
 #SBATCH -J xgb_pfi
 #SBATCH -p normal
-#SBATCH -w node06
+#SBATCH -w node08
 #SBATCH -t 3-00:00:00
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=32
@@ -14,6 +14,6 @@ cd /nethome/6281281/Thesis/Classification/Boosting/
 
 module load parcels-dev
 source "$(conda info --base)/etc/profile.d/conda.sh"
-conda activate ml_py312
+conda activate thesis
 
 srun --ntasks=1 --exclusive --nodes=1 python3 PFI.py

@@ -3,69 +3,123 @@ import matplotlib.pyplot as plt
 import xarray as xr
 import os
 import pandas as pd
-#import xgboost
+import xgboost
 import joblib
 
 from sklearn.inspection import permutation_importance
 
 import sys
 sys.path.insert(1, '/nethome/6281281/Thesis/Classification')
-from functions_ml import train_test_split, get_accuracy, get_accuracy_hyperparameter, grid_search, acc_hyperparameter_plot, saver
-#sys.path.insert(2, '/nethome/6281281/Thesis/')
-#from variable_plot_settings import plot_settings_variables
-
-
-
+from functions_ml import splitter, get_accuracy, get_accuracy_hyperparameter, grid_search, acc_hyperparameter_plot
+sys.path.insert(1, '/nethome/6281281/Thesis/')
+from functions import load_obs_dataset
 
 ### Data preprocessing
 ## Preprocessed data loading
 #------------------------------------------------------------------------------------------------------
+test = False
 
-# Real data
-load_folder = '/nethome/6281281/Thesis/Data/'
+base_path = "/nethome/6281281/Thesis/Results/Classification/XGBoost/"
+model_paths = ["NotRegridded/EqualClass/trained_models/2026-04-15_10:24:50", 
+               "NotRegridded/EqualClassPerTime/trained_models/2026-04-15_10:23:57",
+               "Regridded/EqualClass/trained_models/2026-04-15_10:22:00", 
+               "Regridded/EqualClassPerTime/trained_models/2026-04-15_10:21:10"
+            ]
+
+## Dataset 
+regridded = ["False", "False", "True", "True"]
+sampling_strategy = ["equal class", "equal class per time", "equal class", "equal class per time"]
+#cv_strategy = "StratifiedKFold" #"StratifiedKFold" or "TemporalStratifiedKFold". This parameter is only used to save the model to the correct folder
+
 variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'Fe_big', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
-df = pd.read_parquet(os.path.join(load_folder, 'obs_preprocessed_2020-01-01.parquet'))
+#variables = ['conservative_temperature', 'absolute_salinity']
+
+## Machine learning
+# Train-test split
 train_test_ratio = (0.75, 0.25)
-X_train, X_val, Y_train, Y_val = train_test_split(df, train_test_ratio, variables)
-del df
-del X_train, Y_train
 
-model_path = "/nethome/6281281/Thesis/Results/Classification/XGBoost/2026-01-27_12:51:48/"
-model = joblib.load(os.path.join(model_path, "model.joblib"))
+#------------------------------------------------------------------------------------------------------
+### Execution
+## Data preprocessing
+for _path, _regrid, _sampling in zip(model_paths, regridded, sampling_strategy):
+    print(f"Processing model: {_path}")
+    res_folder = os.path.join(base_path, _path)
 
-# Test
-# load_folder = '/nethome/6281281/Thesis/Data/'
-# variables = ['zoo_meso', 'zoo_micro', 'alka', 'dia_Fe', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe2','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
-# df = pd.read_parquet(os.path.join(load_folder, 'preprocessed_test_ML.parquet'))
+    model = xgboost.XGBClassifier()
+    # Problem: XGBClassifier trained with libxgboost v. 3.1.2, which causes "AttributeError: 'XGBClassifier' object has no attribute '_estimator_type'" when trying to save the model with joblib, because XGBClassifier does not have the attribute "_estimator_type" that is required for sklearn classifiers.
+    # Solution below is a hack and should be removed if models trained with xgboost >= v.3.1.3 
+    model._estimator_type = "classifier"
+    model.load_model(os.path.join(res_folder, "model.json"))
 
-# train_test_ratio = (0.75, 0.25)
-# _, X_val, _, Y_val = train_test_split(df, train_test_ratio, variables)
-# del df
+    df = load_obs_dataset(regrid=_regrid, sampling_strategy=_sampling, date="2020-01-01")
 
-# model_path = "/nethome/6281281/Thesis/Results/Classification/XGBoost/2026-01-02_14:50:57/"
+    if test:
+            df = df.sample(n=1000, random_state=42)
+
+    X_train, X_val, Y_train, Y_val = splitter.split(df, train_test_ratio, _sampling)
+    del df
+    del X_train, Y_train
+
+    # Default random state is 42
+    result = permutation_importance(
+        model, X_val[variables], Y_val, n_repeats=100, random_state=42, n_jobs=int(os.environ.get("SLURM_CPUS_PER_TASK", 1))
+    )
+
+    sorted_importances_idx = result.importances_mean.argsort()
+    importances = pd.DataFrame(
+        result.importances[sorted_importances_idx].T,
+        columns=X_val[variables].columns[sorted_importances_idx],
+    )
+
+    file_name = "permutation_importances_TEST.csv" if test else "permutation_importances.csv"
+    importances.to_csv(os.path.join(res_folder, file_name), index=False)
+
+# model_path = "/nethome/6281281/Thesis/Results/Classification/XGBoost/2026-01-27_12:51:48/"
 # model = joblib.load(os.path.join(model_path, "model.joblib"))
+
 
 #------------------------------------------------------------------------------------------------------
 ### Machine learning
 
 # Default random state is 42
-result = permutation_importance(
-    model, X_val[variables], Y_val, n_repeats=100, random_state=42, n_jobs=int(os.environ.get("SLURM_CPUS_PER_TASK", 1))
-)
+# result = permutation_importance(
+#     model, X_val[variables], Y_val, n_repeats=100, random_state=42, n_jobs=int(os.environ.get("SLURM_CPUS_PER_TASK", 1))
+# )
 
-sorted_importances_idx = result.importances_mean.argsort()
-importances = pd.DataFrame(
-    result.importances[sorted_importances_idx].T,
-    columns=X_val[variables].columns[sorted_importances_idx],
-)
-importances.to_csv(os.path.join(model_path, "permutation_importances.csv"), index=False)
+# sorted_importances_idx = result.importances_mean.argsort()
+# importances = pd.DataFrame(
+#     result.importances[sorted_importances_idx].T,
+#     columns=X_val[variables].columns[sorted_importances_idx],
+# )
+# importances.to_csv(os.path.join(model_path, "permutation_importances.csv"), index=False)
 
-ax = importances.plot.box(vert=False, whis=10)
-ax.set_title("Permutation Importances (validation set)")
-ax.axvline(x=0, color="k", linestyle="--")
-ax.set_xlabel("Decrease in accuracy score")
-#ax.figure.tight_layout()
+# ax = importances.plot.box(vert=False, whis=10)
+# ax.set_title("Permutation Importances (validation set)")
+# ax.axvline(x=0, color="k", linestyle="--")
+# ax.set_xlabel("Decrease in accuracy score")
+# #ax.figure.tight_layout()
 
-ax.figure.savefig(os.path.join(model_path, "permutation_importance.png"), dpi=300)
+# ax.figure.savefig(os.path.join(model_path, "permutation_importance.png"), dpi=300)
 
+###
+# base_path = "/nethome/6281281/Thesis/Results/Classification/XGBoost/"
+# model_paths = ["NotRegridded/EqualClass/trained_models/2026-04-14_16:05:30", 
+#                "NotRegridded/EqualClassPerTime/trained_models/2026-04-14_16:04:45",
+#                "Regridded/EqualClass/trained_models/2026-04-14_16:03:12", 
+#                "Regridded/EqualClassPerTime/trained_models/2026-04-14_16:02:27"
+#             ]
+
+# for _path in model_paths:
+#     model_path = os.path.join(base_path, _path)
+#     model = joblib.load(os.path.join(model_path, "model.joblib"))
+#     result = permutation_importance(
+#                         model, X_val[variables], Y_val, n_repeats=100, random_state=42, n_jobs=int(os.environ.get("SLURM_CPUS_PER_TASK", 1))
+#                     )
+
+#     sorted_importances_idx = result.importances_mean.argsort()
+#     importances = pd.DataFrame(
+#         result.importances[sorted_importances_idx].T,
+#         columns=X_val[variables].columns[sorted_importances_idx],
+#     )
+#     importances.to_csv(os.path.join(model_path, "permutation_importances.csv"), index=False)
 

@@ -13,6 +13,6 @@ cd /nethome/6281281/Thesis/Classification/Boosting/
 
 module load parcels-dev
 source "$(conda info --base)/etc/profile.d/conda.sh"
-conda activate ml_py312
+conda activate py312
 
 srun --ntasks=1 --exclusive --nodes=1 python3 shapely.py
