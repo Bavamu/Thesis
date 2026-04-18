@@ -27,7 +27,7 @@ def load_obs_dataset(regrid:bool, sampling_strategy:str, date:str, pca=False):
         case 'equal class': sampling_folder = "EqualClass/"
         case 'equal class per time': sampling_folder = "EqualClassPerTime/"
 
-    file_name = f"{date}.parquet"
+    file_name = f"{date}_principal_components.parquet" if pca else f"{date}.parquet"
 
     file_path = os.path.join(data_folder, regrid_folder, sampling_folder, file_name)
     if not os.path.exists(file_path):
@@ -318,8 +318,10 @@ class VariableLabelFormatter:
 def setup_map(ax, extent=None, xlocs=None, ylocs=None, **kwargs):
     if not extent:
         extent = [-5, 10.5, 67, 72.5]
+    
+    projection = kwargs.get('projection', ccrs.PlateCarree())
 
-    ax.set_extent(extent, crs=ccrs.PlateCarree())
+    ax.set_extent(extent, crs=projection)
 
     # If xlocs, ylocs are not provided, let cartopy choose the locations 
     # of the gridlines automatically. Ohterwise, use the provided locations.

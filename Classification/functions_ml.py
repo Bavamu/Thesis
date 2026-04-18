@@ -31,7 +31,8 @@ class splitter:
     def train_test_split_equal_class_per_time(cls, df:pd.DataFrame, ratios:list):
         def sample_grouped(df_group, M_train:int):
             #df_group = group
-            indices = df_group.index.values
+            #indices = df_group.index.values
+            indices = df_group.index.to_numpy(copy=True)
             np.random.shuffle(indices)
             return indices[:M_train]
 

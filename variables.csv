@@ -1,7 +1,7 @@
 ﻿variable_name;file_name_source;ds_name_source;description;symbol;unit;colormap;remarks
-absolute_salinity;S;;salinity;S;g/kg;haline;
+absolute_salinity;S;vosaline;salinity;S;g/kg;haline;
 alka;alk;talk;total alkalinity;\mathrm{ALK};mol m^{-3} ;matter;
-CaCO3;caco3;caco3;calcite ;\mathrm{CaCO_3};mmol C m-3;matter;
+CaCO3;caco3;caco3;calcite ;\mathrm{CaCO_3};mmol C m^{-3} ;matter;
 CHL;chl;chl;chlorophyll-a ;\mathrm{CHL};mg m^{-3};algae;
 CHL_nano;nchl;nchl;chlorophyll of the nanophytoplankton;\mathrm{CHL \ (nanophyto)};mg Chl m-3;algae;
 conservative_temperature;T;votemper;conservative temperature;\Theta;K;thermal;
