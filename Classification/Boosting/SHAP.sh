@@ -15,4 +15,4 @@ module load parcels-dev
 source "$(conda info --base)/etc/profile.d/conda.sh"
 conda activate py312
 
-srun --ntasks=1 --exclusive --nodes=1 python3 shapely.py
+srun --ntasks=1 --exclusive --nodes=1 python3 SHAP.py

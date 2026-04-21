@@ -47,10 +47,10 @@ def load_obs_dataset(regrid:bool, sampling_strategy:str, date:str, pca=False):
 test = False
 
 base_path = "/nethome/6281281/Thesis/Results/Classification/XGBoost/"
-model_paths = ["NotRegridded/EqualClass/trained_models/2026-04-15_10:24:50", 
-               "NotRegridded/EqualClassPerTime/trained_models/2026-04-15_10:23:57",
-               "Regridded/EqualClass/trained_models/2026-04-15_10:22:00", 
-               "Regridded/EqualClassPerTime/trained_models/2026-04-15_10:21:10"
+model_paths = ["NotRegridded/EqualClass/trained_models/2026-04-21_11:02:53", 
+               "NotRegridded/EqualClassPerTime/trained_models/2026-04-21_11:02:26",
+               "Regridded/EqualClass/trained_models/2026-04-21_11:01:50", 
+               "Regridded/EqualClassPerTime/trained_models/2026-04-21_11:01:24"
             ]
 
 ## Dataset 
