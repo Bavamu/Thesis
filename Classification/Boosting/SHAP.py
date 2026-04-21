@@ -1,3 +1,5 @@
+## Note: don't name this file "shap.py" (= name of the imported library) or "shapely.py" (in functions.py, cartopy is imported, which imports the geospatial library shapely)
+
 #import numpy as np
 import matplotlib.pyplot as plt
 import xarray as xr

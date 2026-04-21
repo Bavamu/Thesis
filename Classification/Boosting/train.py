@@ -49,7 +49,7 @@ if __name__ == '__main__':
                 'num_class': 3,
                 'eval_metric': 'mlogloss',
                 'max_depth': 10,
-                'n_estimators': 190,
+                'n_estimators': 37,
                 'colsample_bytree': 0.8,
                 'eta': 0.1,
                 'reg_lambda': 1.0,

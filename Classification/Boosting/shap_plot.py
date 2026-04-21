@@ -4,11 +4,11 @@ import os
 import xgboost
 import joblib
 
-import Classification.Boosting.shapely as shapely
+import shap
 
 def beeswarm_shap(ax, shap_values, class_index, variable_indices:tuple):
     imin, imax = variable_indices
-    shapely.plots.beeswarm(shap_values[:, imin:imax, class_index], ax=ax, plot_size=None)
+    shap.plots.beeswarm(shap_values[:, imin:imax, class_index], ax=ax, plot_size=None)
 
     class_labels = {0: "Outside", 1: "Periphery", 2: "Core"}
     ax.set_title(f"SHAP {class_labels[class_index]}")
