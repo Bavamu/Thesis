@@ -1,3 +1,7 @@
+'''
+This script contains the same functions as var_hist_per_eddy_class.ipynb, but generates one large plot ("summary") with histograms for all variables. Creating such a plot takes a long time in a Jupyter notebook. The plot can be used to visually compare variables. 
+'''
+
 import matplotlib.pyplot as plt
 import pandas as pd
 import numpy as np
@@ -108,15 +112,12 @@ df = load_obs_dataset(regrid=regridded, sampling_strategy=sampling_strategy, dat
 ## Create folder for results
 reg = 'Regridded' if regridded else 'NotRegridded'
 sampl = 'EqualClassPerTime' if sampling_strategy == 'equal class per time' else 'EqualClass'
-results_folder = f"/nethome/6281281/Thesis/Results/Exploration/Observations/{reg}/{sampl}/VariableHistograms/"
-os.makedirs(results_folder, exist_ok=True)
+# results_folder = f"/nethome/6281281/Thesis/Results/Exploration/Observations/{reg}/{sampl}/VariableHistograms/"
+# os.makedirs(results_folder, exist_ok=True)
+
+fn = f"summary_histograms_{reg}_{sampl}.png"
 
 #----------------------------------------------------------------------------------
-## Create histograms for one variable
-# var = 'alka'
-
-# fig, ax = plt.subplots()
-# hist_var(ax, df, var)
 
 ## Create histogram for ALL variables
 fig, axs = plt.subplots(nrows=5, ncols=6, figsize=(30, 25))
@@ -126,5 +127,5 @@ for i, var in enumerate(variables):
     axs[i].tick_params(axis='both', labelsize=12)
     axs[i].set_title(f"{vlf.get_desc(var, variable_settings)}", fontsize=14)
 plt.tight_layout()
-plt.savefig(os.path.join(results_folder, 'histograms_all_variables.png'), dpi=300)
+plt.savefig(os.path.join("/nethome/6281281/Thesis/Exploration/VariableTrends", fn), dpi=300)
 plt.show()
