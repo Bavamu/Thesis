@@ -71,7 +71,7 @@ pca = False
 # variables_ = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'Fe_big', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
 
 # variable ordered according to PCA groups
-variables = ["CHL", "CHL_nano", "phyto", "nanophyto", "nanophyto_Fe", "dia","dia_Fe", "dia_chl", "DOC", "NH4", "zoo_meso", "zoo_micro", "PH","CaCO3", "GOC", "Fe_big", "GSI", "Fe", "NO3", "PO4", "DIC", "Fe_small", "POC", "PP", "PAR", "alka", "conservative_temperature", "absolute_salinity", "dia_Si", "O2"]
+variables = ["CHL", "CHL_nano", "phyto", "nanophyto", "nanophyto_Fe", "dia","dia_Fe", "dia_chl", "dia_Si", "DOC", "NH4", "zoo_meso", "zoo_micro", "PH","CaCO3", "GOC", "Fe_big", "GSI", "Fe", "NO3", "PO4", "DIC", "Fe_small", "POC", "PP", "PAR", "alka", "conservative_temperature", "absolute_salinity", "O2"]
 
 
 df = load_obs_dataset(regrid=regridded, sampling_strategy=sampling_strategy, date="2020-01-01", pca=pca)
