@@ -155,7 +155,7 @@ class folderManager:
         elif sampling_strategy == "equal class per time":
              self.sampling_strategy = "EqualClassPerTime"
 
-        self.base_folder = f"{results_folder}{ml_task}/{model_type}/{regrid_folder}/{self.sampling_strategy}/"
+        self._base_folder = f"{results_folder}{ml_task}/{model_type}/{regrid_folder}/{self.sampling_strategy}/"
         #self.trained_models_folder = f"{self.base_folder}trained_models/"
         #self.hp_tuning_folder = f"{self.base_folder}hp_tuning/"
 
@@ -167,7 +167,7 @@ class folderManager:
             model_name = self.model_default_name
         if add_to_name:
             model_name = f"{model_name}_{add_to_name}"
-        save_path = f"{self.base_folder}trained_models/{model_name}/"
+        save_path = f"{self._base_folder}trained_models/{model_name}/"
         return save_path
     
     def hp_tuning_folder(self, cv_strategy:str, add_to_name:str=None):
@@ -176,7 +176,7 @@ class folderManager:
         elif self.sampling_strategy == "equal class per time": 
             assert cv_strategy != "", "Please specify CV strategy when using equal class per time sampling."
         
-        return f"{self.base_folder}hp_tuning/{cv_strategy}_{add_to_name}/"
+        return f"{self._base_folder}hp_tuning/{cv_strategy}_{add_to_name}/"
    
     # Method to save a single trained model. 
     def save_model(self, model):
@@ -226,12 +226,12 @@ class folderManager:
         fig.savefig(f"{self.folder_path}{filename}", dpi=300)
 
     @property
-    def folder_path(self):
-        return self._folder_path
+    def base_folder(self):
+        return self._base_folder
 
-    @folder_path.setter
-    def folder_path(self, value):
-        self._folder_path = value
+    @base_folder.setter
+    def base_folder(self, value):
+        self._base_folder = value
     
 
 # Function to get accuracy of a model 
