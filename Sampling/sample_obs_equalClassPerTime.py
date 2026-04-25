@@ -126,32 +126,33 @@ class observationSampler():
 
         df_sampled = pd.concat(df_list)
         return df_sampled.reset_index(drop=True) 
+
     
 if __name__ == '__main__':
 
     ## Complete data preprocessing 
     # Real data
     load_folder = '/storage/shared/oceanparcels/output_data/data_Arjen/'
+    regridded = True
     #file_name = 'particles_2020-01-01.zarr'
     file_name = "particles_regridded_S_and_T_2020-01-01.zarr"
     file_path = os.path.join(load_folder, file_name)
 
-    #------------------------------------------------------------------------------------------------------
-    # Test data
-
-    # load_folder = '/nethome/6281281/Thesis/Data/'
-    # file_name = 'traj_test_2020-01-01.zarr'
-    # file_path = os.path.join(load_folder, file_name)
-
-    #from functions import sample_traj
-
+    
     #------------------------------------------------------------------------------------------------------
     ds = xr.open_mfdataset(file_path)
 
+    #ds = ds.isel(obs=slice(0, 10), trajectory=slice(0, 10000))  # for testing purposes, we only take the first 10k trajectories.
+
     sampler = observationSampler(ds)
     df_sampled = sampler.sample_observations()
-    df_sampled.to_parquet('/nethome/6281281/Thesis/Data/obs_reg_preprocessed_time_2020-01-01.parquet')
 
+    if regridded:
+        fn = "/nethome/6281281/Thesis/Data/Observations/Regridded/EqualClassPerTime/2020-01-01.parquet"
+    else:
+        fn = "/nethome/6281281/Thesis/Data/Observations/NotRegridded/EqualClassPerTime/2020-01-01.parquet"
+
+    df_sampled.to_parquet(fn)
 
     #df_sampled.visualize(filename='sample_observations_task_graph.svg')
     #df_sampled.dask.visualize(filename='sample_observations.svg')

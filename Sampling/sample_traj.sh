@@ -15,4 +15,4 @@ module load parcels-dev
 source "$(conda info --base)/etc/profile.d/conda.sh"
 conda activate parcels-shared-clone
 
-srun --ntasks=1 --nodes=1 python3 sample_trajectories.py
+srun --ntasks=1 --nodes=1 python3 sample_traj.py

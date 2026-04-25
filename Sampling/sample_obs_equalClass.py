@@ -56,7 +56,7 @@ def sample_equal_class_representation(df, n_peri:int, n_core:int, separate=True)
     else:
         return dd.concat([df_core, df_peri, df_out])
     
-def preprocess_lazy(file_path:str, variables:list, n_peri:int, n_core:int, **kwargs):
+def preprocess_lazy(file_path:str, n_peri:int, n_core:int, **kwargs):
     # Temporary solution: nrows and percentages of observations in eddy periphery and core should be saved in a file!
     df = xr.open_mfdataset(file_path).to_dask_dataframe().dropna(how='any')
 
@@ -65,7 +65,7 @@ def preprocess_lazy(file_path:str, variables:list, n_peri:int, n_core:int, **kwa
 
     df = df.drop(columns=[col for col in columns_to_drop if col in df.columns]) 
 
-    df_processed = sample_equal_class_representation(df, variables, n_peri=n_peri, n_core=n_core, separate=False)
+    df_processed = sample_equal_class_representation(df, n_peri=n_peri, n_core=n_core, separate=False)
     return df_processed
     
 if __name__ == '__main__':
@@ -74,7 +74,9 @@ if __name__ == '__main__':
     ## Complete data preprocessing 
     # Real data
     load_folder = '/storage/shared/oceanparcels/output_data/data_Arjen/'
-    file_name = 'particles_2020-01-01.zarr'
+    regridded = True
+    #file_name = 'particles_2020-01-01.zarr'
+    file_name = "particles_regridded_S_and_T_2020-01-01.zarr"
     file_path = os.path.join(load_folder, file_name)
 
     #variables = ['dudx_linear', 'dvdx_linear', 'dudy_linear','dvdy_linear']
@@ -83,14 +85,16 @@ if __name__ == '__main__':
     N_peri = 4413926
     N_core = 6460810
 
-    data = preprocess_lazy(file_path, variables, 
-                            n_peri=N_peri, 
-                            n_core=N_core)
+    data = preprocess_lazy(file_path, n_peri=N_peri, n_core=N_core)
 
     data = data.compute()
 
-    save_folder = '/nethome/6281281/Thesis/Data/'
-    data.to_parquet(save_folder + 'obs_preprocessed_noTime_2020-01-01.parquet')
+    if regridded:
+     fn = "/nethome/6281281/Thesis/Data/Observations/Regridded/EqualClass/2020-01-01.parquet"
+    else:
+        fn = "/nethome/6281281/Thesis/Data/Observations/NotRegridded/EqualClass/2020-01-01.parquet"
+        
+    data.to_parquet(fn)
     
     #------------------------------------------------------------------------------------------------------
     # Test data

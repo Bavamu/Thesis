@@ -258,14 +258,23 @@ def print_in_eddy_ratios(ds):
 
 
 data_folder = '/storage/shared/oceanparcels/output_data/data_Arjen/'
+regridded = True
 file_name = 'particles_regridded_S_and_T_2020-01-01.zarr'
 file_path = os.path.join(data_folder, file_name)
 xarr = xr.open_mfdataset(file_path)
+
+#xarr.isel(obs=slice(0, 10), trajectory=slice(0, 10000))  # for testing purposes, we only take the first 10k trajectories.
 
 print_in_eddy_ratios(xarr)
 
 sampler = trajectorySampler(xarr)
 sampled_xarr = sampler.sample(thresh=0.01, classes="eddy_vs_out")
+
+if regridded:
+    fn = "/nethome/6281281/Thesis/Data/Trajectories/Regridded/2020-01-01.parquet"
+else:
+    fn = "/nethome/6281281/Thesis/Data/Trajectories/NotRegridded/2020-01-01.parquet"
+
 save_folder = '/nethome/6281281/Thesis/Data/Trajectories/Regridded/'
 save_path = os.path.join(save_folder, '2020-01-01.nc')
 sampled_xarr.to_netcdf(save_path, mode='w')
