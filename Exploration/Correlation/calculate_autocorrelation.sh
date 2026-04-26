@@ -6,13 +6,13 @@
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=1
 #SBATCH --mem-per-cpu=8G
-#SBATCH -o /nethome/6281281/Thesis/Exploration/Autocorrelation/logs/calculate_autocorrelation.%j.o
-#SBATCH -e /nethome/6281281/Thesis/Exploration/Autocorrelation/logs/calculate_autocorrelation.%j.e
+#SBATCH -o /nethome/6281281/Thesis/Exploration/Correlation/logs/calculate_autocorrelation.%j.o
+#SBATCH -e /nethome/6281281/Thesis/Exploration/Correlation/logs/calculate_autocorrelation.%j.e
 
-cd /nethome/6281281/Thesis/Exploration/Autocorrelation/
+cd /nethome/6281281/Thesis/Exploration/Correlation/
 
 module load parcels-dev
 source "$(conda info --base)/etc/profile.d/conda.sh"
-conda activate ml_py312
+conda activate py312
 
 srun --ntasks=1 --nodes=1 python3 calculate_autocorrelation.py
