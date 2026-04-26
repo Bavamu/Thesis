@@ -241,8 +241,8 @@ if __name__ == '__main__':
         test = True
 
         ## Dataset 
-        regridded = False
-        sampling_strategy = 'equal class per time' # 'equal class' or 'equal class per time'
+        regridded = True
+        sampling_strategy = 'equal class' # 'equal class' or 'equal class per time'
         pca = False
 
         variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'Fe_big', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
@@ -251,7 +251,7 @@ if __name__ == '__main__':
         ## Machine learning
         # Cross-validation
         cv_parameters = {
-                        "k_folds": 4,
+                        "k_folds": 4, # 4 for StratifiedKFold, 5 for TemporalStratifiedKFold 
                         "type": "StratifiedKFold", #"StratifiedKFold" or "TemporalStratifiedKFold"
                         "random_state": 42
                         }
