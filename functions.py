@@ -249,23 +249,35 @@ class VariableLabelFormatter:
         return f"${var_table.loc[var, 'symbol']}$"
     
     @classmethod
-    def get_unit(cls, var, var_table):
-        unit = var_table.loc[var, 'unit']
-        substrings = unit.split()
+    def get_unit(cls, var, var_table, order_of_mag=0):
+        unit_ = var_table.loc[var, 'unit']
+        substrings = unit_.split()
         unit_formatted =  '\\,'.join([f"{s}" for s in substrings])
+        
+        if order_of_mag != 0:
+            unit_formatted = f"10^{{{order_of_mag}}}\\," + unit_formatted
+
         return f"\\mathrm{{[{unit_formatted}]}}"
 
+    # Method to get full label; description symbol [unit]
     @classmethod
-    def get_label(cls, var, var_table):
+    def get_label(cls, var, var_table, order_of_mag=0):
         Desc = cls.get_Desc(var, var_table)
         symbol = var_table.loc[var, 'symbol']
-        unit = cls.get_unit(var, var_table)
+        unit = cls.get_unit(var, var_table, order_of_mag=order_of_mag)
 
         if symbol == '':
             label = f"{Desc} ${unit}$"
         else:
             label = f"{Desc} ${symbol}\\,{unit}$"
         return label
+    
+    @classmethod
+    def get_short_label(cls, var, var_table, order_of_mag=0):
+        symbol = var_table.loc[var, 'symbol']
+        unit = cls.get_unit(var, var_table, order_of_mag=order_of_mag)
+
+        return f"${symbol}\\,{unit}$"
     
     @classmethod 
     def get_cmap(cls, var, var_table):
@@ -319,6 +331,8 @@ def setup_map(ax, extent=None, xlocs=None, ylocs=None, **kwargs):
     if not extent:
         extent = [-5, 10.5, 67, 72.5]
     
+    fontsize = kwargs.get('fontsize', 14)
+    
     projection = kwargs.get('projection', ccrs.PlateCarree())
 
     ax.set_extent(extent, crs=projection)
@@ -339,8 +353,8 @@ def setup_map(ax, extent=None, xlocs=None, ylocs=None, **kwargs):
         gl.right_labels = False
     if 'left' in hide_gl:
         gl.left_labels = False
-    gl.xlabel_style = {'size': 14, 'color': 'black'} 
-    gl.ylabel_style = {'size': 14, 'color': 'black'}
+    gl.xlabel_style = {'size': fontsize, 'color': 'black'} 
+    gl.ylabel_style = {'size': fontsize, 'color': 'black'}
 
 #---------------------------------------------------------------------------
 ## General plot functions
