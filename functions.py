@@ -1,13 +1,15 @@
 import numpy as np
 import xarray as xr
 import matplotlib.pyplot as plt
+from matplotlib.offsetbox import AnchoredText
+from matplotlib.colors import BoundaryNorm
 import pandas as pd
 import os
 import cartopy.crs as ccrs
 import re
 
 from scipy.spatial import ConvexHull
-from matplotlib.colors import BoundaryNorm
+
 import cmocean.cm as ocm
 np.random.seed(42)  # For reproducibility
 
@@ -288,43 +290,16 @@ class VariableLabelFormatter:
             cmap = plt.cm.get_cmap(cmap_name)
         return cmap
 
-
-# class VariableLabelFormatter:
-#     def __init__(self, var_table, var_name):
-#         self.desc = var_table.loc[var_name, 'description']
-#         self.Desc = self.capitalize_first(self.desc)
-#         self.symbol = var_table.loc[var_name, 'symbol']
-#         self.unit = var_table.loc[var_name, 'unit']
-
-#         self.cmap = var_table.loc[var_name, 'colormap']
-
-#     def get_label(self):
-#         if self.symbol == '':
-#             label = f"{self.Desc} ${self.get_unit()}$"
-#         else:
-#             label = f"{self.Desc} ${self.symbol}\\,{self.get_unit()}$"
-#         print(label)
-#         return label
-    
-#     def get_symbol(self):
-#         return f'${self.symbol}$'
-    
-#     def get_unit(self):
-#         substrings = self.unit.split()
-#         unit =  '\\,'.join([f"{s}" for s in substrings])
-#         return f"\\mathrm{{[{unit}]}}"
-    
-#     def get_cmap(self):
-#         if hasattr(ocm, self.cmap):
-#             cmap = getattr(ocm, self.cmap)
-#         else:
-#             cmap = plt.cm.get_cmap(self.cmap)
-#         return cmap
-    
-#     def capitalize_first(self, s):
-#         if not s:
-#             return s
-#         return s[0].upper() + s[1:]
+def add_panel_label(ax, panel_label, loc='upper left'):
+    at = AnchoredText(
+        panel_label,
+        loc=loc,
+        prop=dict(size=11, family='DejaVu Sans', style="italic"),
+        frameon=True,
+    )
+    at.patch.set_boxstyle("round,pad=0.,rounding_size=0.2")
+    at.patch.set_facecolor("#f0f0f0d3")
+    ax.add_artist(at)
 
 ## Functions for setting up maps with cartopy
 def setup_map(ax, extent=None, xlocs=None, ylocs=None, **kwargs):
