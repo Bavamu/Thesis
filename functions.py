@@ -290,15 +290,20 @@ class VariableLabelFormatter:
             cmap = plt.cm.get_cmap(cmap_name)
         return cmap
 
-def add_panel_label(ax, panel_label, loc='upper left'):
+def add_panel_label(ax, panel_label, **kwargs):
+    loc = kwargs.get('loc', 'upper left')
+    fontsize = kwargs.get('fontsize', 12)
+    alpha = kwargs.get('alpha', 0.8)
+
     at = AnchoredText(
         panel_label,
         loc=loc,
-        prop=dict(size=11, family='DejaVu Sans', style="italic"),
+        prop=dict(size=fontsize, family='DejaVu Sans', style="italic"),
         frameon=True,
     )
     at.patch.set_boxstyle("round,pad=0.,rounding_size=0.2")
     at.patch.set_facecolor("#f0f0f0d3")
+    at.patch.set_alpha(alpha)
     ax.add_artist(at)
 
 ## Functions for setting up maps with cartopy
