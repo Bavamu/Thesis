@@ -29,11 +29,17 @@ if __name__ == '__main__':
         test = False
 
         ## Dataset 
-        regridded = os.environ.get("REGRIDDED", "True").lower() == "true"  # True or False. Whether to use the regridded dataset or the original one. The regridded dataset has a coarser spatial resolution and is used for the main analysis, while the original dataset has a finer spatial resolution and is used for testing and debugging. 
-        sampling_strategy = os.environ.get("SAMPLING_STRATEGY", "equal class per time")
-        #cv_strategy = "StratifiedKFold" #"StratifiedKFold" or "TemporalStratifiedKFold". This parameter is only used to save the model to the correct folder
-        pca = False
+        # When using train_multiple.sh
+        # regridded = os.environ.get("REGRIDDED", "True").lower() == "true"  # True or False. 
+        # sampling_strategy = os.environ.get("SAMPLING_STRATEGY", "equal class per time")
+        # pca = False
+        # xgb_seed = int(os.environ.get("XGB_SEED", 42))
+        # add_to_filename = os.environ.get("ADD_TO_FILENAME", "")
 
+        regridded = True
+        sampling_strategy = "equal class per time"
+        pca = False
+        xgb_seed = 42
         add_to_filename = ""
         
         variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'Fe_big', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
@@ -49,13 +55,13 @@ if __name__ == '__main__':
                 'num_class': 3,
                 'eval_metric': 'mlogloss',
                 'max_depth': 10,
-                'n_estimators': 37,
+                'n_estimators': 35,
                 'colsample_bytree': 0.8,
                 'eta': 0.1,
                 'reg_lambda': 1.0,
                 "tree_method": "hist",  # use "gpu_hist" if available
                 "n_jobs": int(os.environ.get("SLURM_CPUS_PER_TASK", 1)),
-                "random_state": 42,
+                "random_state": xgb_seed,
                 }
         
         #------------------------------------------------------------------------------------------------------
@@ -75,7 +81,7 @@ if __name__ == '__main__':
         # Create folder to save results in.
         folder_manager = folderManager(ml_task="Classification", model_type="XGBoost", regrid=regridded, sampling_strategy=sampling_strategy)
 
-        add_to_filename += "TEST" if test else add_to_filename
+        add_to_filename += "TEST" if test else ""
 
         res_folder = folder_manager.single_model_folder(add_to_name=add_to_filename)
         os.makedirs(res_folder, exist_ok=True)

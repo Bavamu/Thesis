@@ -47,15 +47,13 @@ def load_obs_dataset(regrid:bool, sampling_strategy:str, date:str, pca=False):
 test = False
 
 base_path = "/nethome/6281281/Thesis/Results/Classification/XGBoost/"
-model_paths = ["NotRegridded/EqualClass/trained_models/2026-04-21_11:02:53", 
-               "NotRegridded/EqualClassPerTime/trained_models/2026-04-21_11:02:26",
-               "Regridded/EqualClass/trained_models/2026-04-21_11:01:50", 
-               "Regridded/EqualClassPerTime/trained_models/2026-04-21_11:01:24"
+model_paths = ["NotRegridded/EqualClassPerTime/trained_models/2026-05-02_21:10:37",
+               "Regridded/EqualClassPerTime/trained_models/2026-05-02_21:09:35"
             ]
 
 ## Dataset 
-regridded = ["False", "False", "True", "True"]
-sampling_strategy = ["equal class", "equal class per time", "equal class", "equal class per time"]
+regridded = ["False", "True"]
+sampling_strategy = ["equal class per time", "equal class per time"]
 #cv_strategy = "StratifiedKFold" #"StratifiedKFold" or "TemporalStratifiedKFold". This parameter is only used to save the model to the correct folder
 
 variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'Fe_big', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']

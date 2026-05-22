@@ -14,7 +14,7 @@ cd /nethome/6281281/Thesis/Classification/Boosting/
 
 module load parcels-dev
 source "$(conda info --base)/etc/profile.d/conda.sh"
-conda activate thesis
+conda activate py312
 
 regridded_values=("True" "False")
 sampling_strategies=("equal class per time" "equal class")

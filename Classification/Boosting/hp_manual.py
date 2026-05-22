@@ -238,11 +238,11 @@ def save_fixed_hp(results_folder, fixed_hp, cv_parameters):
 if __name__ == '__main__':
         #------------------------------------------------------------------------------------------------------
         ### Settings
-        test = True
+        test = False
 
         ## Dataset 
         regridded = True
-        sampling_strategy = 'equal class' # 'equal class' or 'equal class per time'
+        sampling_strategy = 'equal class per time' # 'equal class' or 'equal class per time'
         pca = False
 
         variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'Fe_big', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
@@ -251,8 +251,8 @@ if __name__ == '__main__':
         ## Machine learning
         # Cross-validation
         cv_parameters = {
-                        "k_folds": 4, # 4 for StratifiedKFold, 5 for TemporalStratifiedKFold 
-                        "type": "StratifiedKFold", #"StratifiedKFold" or "TemporalStratifiedKFold"
+                        "k_folds": 5, # 4 for StratifiedKFold, 5 for TemporalStratifiedKFold 
+                        "type": "TemporalStratifiedKFold", #"StratifiedKFold" or "TemporalStratifiedKFold"
                         "random_state": 42
                         }
 
@@ -305,7 +305,8 @@ if __name__ == '__main__':
 
         ### Multiple hyperparameters
         ## Note that below, we exclude eta = 0.1 and reg_lambda = 1, because these are the same as model max_depth = 10
-        for hp_name, hp_values in zip(["max_depth", "eta", "reg_lambda"], [[6, 8, 10, 15, 20], [0.01, 0.05, 0.1, 0.5], [0, 1, 5, 10]]):
+        for hp_name, hp_values in zip(["max_depth", "eta", "reg_lambda"], [[2, 4, 6, 8, 10, 15, 20], [0.01, 0.05, 0.1, 0.5], [0, 1, 5, 10]]):
+        #for hp_name, hp_values in zip(["eta", "reg_lambda"], [[0.05, 0.1, 0.5], [0, 1, 5, 10]]):
         #for hp_name, hp_values in zip(["max_depth"], [[2, 4]]):
                 tune_hyperparameter(res_folder, hp_name=hp_name, hp_values=hp_values, N_trees=n_trees, fixed_hp=fixed_hyperparameters, cv_par=cv_parameters, X_train=X_train, Y_train=Y_train, variables=variables)
 

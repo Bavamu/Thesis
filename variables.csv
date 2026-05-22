@@ -1,38 +1,38 @@
-﻿variable_name;file_name_source;ds_name_source;description;symbol;unit;colormap;remarks
-absolute_salinity;S;vosaline;salinity;S;g/kg;haline;
-alka;alk;talk;total alkalinity;\mathrm{ALK};mol m^{-3} ;matter;
-CaCO3;caco3;caco3;calcite ;\mathrm{CaCO_3};mmol C m^{-3} ;matter;
-CHL;chl;chl;chlorophyll-a ;\mathrm{CHL};mg m^{-3};algae;
-CHL_nano;nchl;nchl;chlorophyll of the nanophytoplankton;\mathrm{CHL \ (nanophyto)};mg Chl m-3;algae;
-conservative_temperature;T;votemper;conservative temperature;\Theta;K;thermal;
-dia;phy2;phy2;diatom;\mathrm{DIA};mmol m^{-3};algae;
-dia_chl;dchl;dchl;diatom chlorophyll;\mathrm{CHL \ (DIA)};mg Chl m-3;algae;
-dia_Fe;dfe;dfe;iron content of the diatoms ;\mathrm{Fe \ (DIA)};mmol Fe m-3;matter;
-dia_Si;dsi;dsi;silicon content of the diatoms ;\mathrm{Si \ (DIA)};mmol Si m-3;matter;
-DIC;dissic;dissic;dissolved inorganic carbon;\mathrm{DIC};mol m^{-3};matter;
-DOC;doc;doc;dissolved organic carbon;\mathrm{DOC};mmol m^{-3};matter;
-dudx_linear;;;;\frac{\partial u}{\partial x};s^{-1};delta;
-dudy_linear;;;;\frac{\partial u}{\partial y};s^{-1};delta;
-dvdx_linear;;;;\frac{\partial v}{\partial x};s^{-1};delta;
-dvdy_linear;;;;\frac{\partial v}{\partial y};s^{-1};delta;
-Fe;fe;fe;dissolved iron;\mathrm{Fe};mmol m^{-3};matter;
-Fe_big;bfe;bfe;iron in the big particles;\mathrm{Fe \ (big)};mmol Fe m-3;matter;Used to be dia_Fe
-Fe_small;sfe;sfe;iron in the small particles;\mathrm{Fe \ (small)};mmol Fe m-3;matter;
-GOC;goc;goc;big particulate organic carbon;\mathrm{GOC};mmol C m-3;matter;
-GSI;gsi;gsi;sinking biogenic silica;\mathrm{GSI};mmol Si m-3;matter;
-nanophyto;phy;phy;nanophytoplankton;\mathrm{Nanophyto};mmol C m-3;algae;
-nanophyto_Fe;nfe;nfe;iron content of the nanophytoplankton;\mathrm{Fe \ (nanophyto)};mmol Fe m-3;matter;
-NH4;nh4;nh4;ammonium;\mathrm{NH_4};mmol m^{-3};matter;
-NO3;no3;no3;nitrate;\mathrm{NO_3};mmol m^{-3};matter;
-O2;o2;o2;oxygen;\mathrm{O_2};mmol m^{-3};oxy;
-ow_computed;;;Okubo-Weiss parameter;W;s^{-2};curl;
-ow_interpolated;;;Okubo-Weiss parameter;W;s^{-2};curl;
-PAR;par;par;photosynthetically available radiation;\mathrm{PAR};W m^{-2};matter;
-PH;ph;ph;;\mathrm{pH};;thermal;
-phyto;phyc;phyc;phytoplankton;\mathrm{Phyto};mmol m^{-3};algae;
-PO4;po4;po4;phosphate;\mathrm{PO_4};mmol m^{-3};matter;
-POC;poc;poc;small particulate organic carbon ;\mathrm{POC};mmol C m-3;matter;
-PP;nppv;nppv;primary production;\mathrm{PP};mg m^{-3} day^{-1};balance;
-vorticity;;;relative vorticity;\omega;s^{-1};curl;
-zoo_meso;zoo2;zoo2;mesozooplankton;\mathrm{Zoo \ meso};mmol m^{-3} ;algae;
-zoo_micro;zoo;zoo;microzooplankton;\mathrm{Zoo \ micro};mmol m^{-3} ;algae;
+﻿variable_name,file_name_source,ds_name_source,description,symbol,unit,colormap,order_of_magnitude,remarks
+absolute_salinity,S,vosaline,absolute salinity,S,g/kg,haline,1,
+alka,alk,talk,total alkalinity,\mathrm{ALK},mol m^{-3} ,matter,0,
+CaCO3,caco3,caco3,calcite ,\mathrm{CaCO_3},mmol C m^{-3} ,matter,-4,
+CHL,chl,chl,chlorophyll-a ,\mathrm{CHL},mg m^{-3},algae,-2,
+CHL_nano,nchl,nchl,chlorophyll of the nanophytoplankton,\mathrm{CHL \ (NANO)},mg Chl m-3,algae,-2,
+conservative_temperature,T,votemper,conservative temperature,\Theta,K,thermal,0,
+dia,phy2,phy2,diatom,\mathrm{DIA},mmol m^{-3},algae,-2,
+dia_chl,dchl,dchl,diatom chlorophyll,\mathrm{CHL \ (DIA)},mg Chl m-3,algae,-2,
+dia_Fe,dfe,dfe,iron content of the diatoms ,\mathrm{Fe \ (DIA)},mmol Fe m-3,matter,-6,
+dia_Si,dsi,dsi,silicon content of the diatoms ,\mathrm{Si \ (DIA)},mmol Si m-3,matter,-2,
+DIC,dissic,dissic,dissolved inorganic carbon,\mathrm{DIC},mol m^{-3},matter,0,
+DOC,doc,doc,dissolved organic carbon,\mathrm{DOC},mmol m^{-3},matter,0,
+dudx_linear,,,,\frac{\partial u}{\partial x},s^{-1},delta,0,
+dudy_linear,,,,\frac{\partial u}{\partial y},s^{-1},delta,0,
+dvdx_linear,,,,\frac{\partial v}{\partial x},s^{-1},delta,0,
+dvdy_linear,,,,\frac{\partial v}{\partial y},s^{-1},delta,0,
+Fe,fe,fe,dissolved iron,\mathrm{Fe},mmol m^{-3},matter,-3,
+Fe_big,bfe,bfe,iron in the big particles,\mathrm{Fe \ (B)},mmol Fe m-3,matter,-7,Used to be dia_Fe
+Fe_small,sfe,sfe,iron in the small particles,\mathrm{Fe \ (S)},mmol Fe m-3,matter,-5,
+GOC,goc,goc,big particulate organic carbon,\mathrm{GOC},mmol C m-3,matter,-3,
+GSI,gsi,gsi,sinking biogenic silica,\mathrm{GSI},mmol Si m-3,matter,-4,
+nanophyto,phy,phy,nanophytoplankton,\mathrm{NANO},mmol C m-3,algae,-2,
+nanophyto_Fe,nfe,nfe,iron content of the nanophytoplankton,\mathrm{Fe \ (NANO)},mmol Fe m-3,matter,-6,
+NH4,nh4,nh4,ammonium,\mathrm{NH_4},mmol m^{-3},matter,-2,
+NO3,no3,no3,nitrate,\mathrm{NO_3},mmol m^{-3},matter,1,
+O2,o2,o2,oxygen,\mathrm{O_2},mmol m^{-3},oxy,2,
+ow_computed,,,Okubo-Weiss parameter,W,s^{-2},curl,0,
+ow_interpolated,,,Okubo-Weiss parameter,W,s^{-2},curl,0,
+PAR,par,par,photosynthetically available radiation,\mathrm{PAR},W m^{-2},matter,-1,
+PH,ph,ph,,\mathrm{pH},,thermal,0,
+phyto,phyc,phyc,phytoplankton,\mathrm{PHYTO},mmol m^{-3},algae,-1,
+PO4,po4,po4,phosphate,\mathrm{PO_4},mmol m^{-3},matter,-1,
+POC,poc,poc,small particulate organic carbon ,\mathrm{POC},mmol C m-3,matter,-1,
+PP,nppv,nppv,primary production,\mathrm{PP},mg m^{-3} day^{-1},balance,-2,
+vorticity,,,relative vorticity,\omega,s^{-1},curl,,
+zoo_meso,zoo2,zoo2,mesozooplankton,\mathrm{MESO},mmol m^{-3} ,algae,-1,
+zoo_micro,zoo,zoo,microzooplankton,\mathrm{MICRO},mmol m^{-3} ,algae,-2,

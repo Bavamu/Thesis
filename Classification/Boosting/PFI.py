@@ -20,15 +20,25 @@ from functions import load_obs_dataset
 test = False
 
 base_path = "/nethome/6281281/Thesis/Results/Classification/XGBoost/"
-model_paths = ["NotRegridded/EqualClass/trained_models/2026-04-21_11:02:53", 
-               "NotRegridded/EqualClassPerTime/trained_models/2026-04-21_11:02:26",
-               "Regridded/EqualClass/trained_models/2026-04-21_11:01:50", 
-               "Regridded/EqualClassPerTime/trained_models/2026-04-21_11:01:24"
+# model_paths = ["NotRegridded/EqualClass/trained_models/2026-04-21_11:02:53", 
+#                "NotRegridded/EqualClassPerTime/trained_models/2026-04-21_11:02:26",
+#                "Regridded/EqualClass/trained_models/2026-04-21_11:01:50", 
+#                "Regridded/EqualClassPerTime/trained_models/2026-04-21_11:01:24"
+#             ]
+
+model_paths = ["NotRegridded/EqualClassPerTime/trained_models/2026-05-05_10:45:51_XGB_seed=26",
+               "NotRegridded/EqualClassPerTime/trained_models/2026-05-05_10:46:03_XGB_seed=37",
+               "NotRegridded/EqualClassPerTime/trained_models/2026-05-05_10:46:16_XGB_seed=78",
+               "NotRegridded/EqualClassPerTime/trained_models/2026-05-05_10:46:28_XGB_seed=93",
+               "Regridded/EqualClassPerTime/trained_models/2026-05-05_10:45:02_XGB_seed=26",
+               "Regridded/EqualClassPerTime/trained_models/2026-05-05_10:45:14_XGB_seed=37",
+               "Regridded/EqualClassPerTime/trained_models/2026-05-05_10:45:26_XGB_seed=78",
+               "Regridded/EqualClassPerTime/trained_models/2026-05-05_10:45:39_XGB_seed=93",
             ]
 
 ## Dataset 
-regridded = ["False", "False", "True", "True"]
-sampling_strategy = ["equal class", "equal class per time", "equal class", "equal class per time"]
+regridded = ["False", "False","False","False","True", "True","True","True"] # Whether the dataset was regridded or not. This parameter is only used to save the model to the correct folder
+sampling_strategy = ["equal class per time"] * len(model_paths) 
 #cv_strategy = "StratifiedKFold" #"StratifiedKFold" or "TemporalStratifiedKFold". This parameter is only used to save the model to the correct folder
 
 variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'Fe_big', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']

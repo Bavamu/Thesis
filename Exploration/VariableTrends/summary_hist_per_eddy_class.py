@@ -12,7 +12,7 @@ sys.path.insert(1, '/nethome/6281281/Thesis/')
 from functions import VariableLabelFormatter as vlf
 from functions import load_obs_dataset
 
-variable_settings = pd.read_csv('/nethome/6281281/Thesis/variables.csv', sep=';').fillna('')
+variable_settings = pd.read_csv('/nethome/6281281/Thesis/variables.csv', sep=',').fillna('')
 variable_settings.set_index('variable_name', inplace=True)
 
 colors = {
@@ -105,7 +105,9 @@ pca = False
 # variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'Fe_big', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
 
 # variable ordered according to PCA groups
-variables = ["CHL", "CHL_nano", "dia_chl", "phyto", "nanophyto", "nanophyto_Fe", "dia","dia_Fe", "dia_Si", "DOC", "NH4", "zoo_meso", "zoo_micro", "PH","CaCO3", "GOC", "Fe_big", "GSI", "Fe", "NO3", "PO4", "DIC", "Fe_small", "POC", "PP", "PAR", "alka", "conservative_temperature", "absolute_salinity", "O2"]
+#variables = ["CHL", "CHL_nano", "dia_chl", "phyto", "nanophyto", "nanophyto_Fe", "dia","dia_Fe", "dia_Si", "DOC", "NH4", "zoo_meso", "zoo_micro", "PH","CaCO3", "GOC", "Fe_big", "GSI", "Fe", "NO3", "PO4", "DIC", "Fe_small", "POC", "PP", "PAR", "alka", "conservative_temperature", "absolute_salinity", "O2"]
+
+variables = ["absolute_salinity", "alka", "CaCO3", "CHL", "CHL_nano", "conservative_temperature", "dia", "dia_chl", "dia_Fe", "dia_Si", "DIC", "DOC", "Fe", "Fe_big", "Fe_small", "GOC", "GSI", "nanophyto", "nanophyto_Fe", "NH4", "NO3", "O2", "PAR", "PH", "phyto", "PO4", "POC", "PP", "zoo_meso", "zoo_micro"]
 
 df = load_obs_dataset(regrid=regridded, sampling_strategy=sampling_strategy, date="2020-01-01", pca=pca)
 
@@ -115,7 +117,7 @@ sampl = 'EqualClassPerTime' if sampling_strategy == 'equal class per time' else 
 # results_folder = f"/nethome/6281281/Thesis/Results/Exploration/Observations/{reg}/{sampl}/VariableHistograms/"
 # os.makedirs(results_folder, exist_ok=True)
 
-fn = f"summary_histograms_{reg}_{sampl}.png"
+fn = f"summary_histograms_{reg}_{sampl}_alphabetically.png"
 
 #----------------------------------------------------------------------------------
 
@@ -123,7 +125,7 @@ fn = f"summary_histograms_{reg}_{sampl}.png"
 fig, axs = plt.subplots(nrows=5, ncols=6, figsize=(30, 25))
 axs = axs.flatten()
 for i, var in enumerate(variables):
-    hist_var(axs[i], df, var)
+    hist_var(axs[i], df, var, nbins = 1000)
     axs[i].tick_params(axis='both', labelsize=12)
     axs[i].set_title(f"{vlf.get_desc(var, variable_settings)}", fontsize=14)
 plt.tight_layout()
