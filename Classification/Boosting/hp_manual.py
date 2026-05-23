@@ -1,13 +1,15 @@
 # In this script we define a trainer that trains an XGBoost boosting algorithm using CV, but stores the accuracy and the evaluation metric for each number of trees during training.  
 import os
+from pathlib import Path
 import pandas as pd
 import numpy as np
 
 import sys
-sys.path.insert(1, '/nethome/6281281/Thesis/Classification')
-from functions_ml import TemporalStratifiedKFold, splitter, folderManager
-sys.path.insert(1, '/nethome/6281281/Thesis/')
+project_root = Path(__file__).absolute().parents[2]
+sys.path.insert(0, str(project_root))
+
 from functions import load_obs_dataset
+from Classification.functions_ml import TemporalStratifiedKFold, splitter, folderManager
 
 import xgboost as xgb
 from sklearn.model_selection import StratifiedKFold
@@ -216,15 +218,17 @@ def tune_hyperparameter(results_folder, hp_name, hp_values, N_trees, fixed_hp, c
         df_train = pd.DataFrame({"eval_metric": eval_metric_train_mean, "accuracy": acc_train_mean}, index=nr_of_trees)
         df_test = pd.DataFrame({"eval_metric": eval_metric_test_mean, "accuracy": acc_test_mean}, index=nr_of_trees)
         
+        results_path = Path(results_folder)
         if default_model:
-                df_train.to_csv(os.path.join(results_folder, f"mean_cv_train_evalMet_and_acc_default.csv"))
-                df_test.to_csv(os.path.join(results_folder, f"mean_cv_test_evalMet_and_acc_default.csv"))
+                df_train.to_csv(results_path / f"mean_cv_train_evalMet_and_acc_default.csv")
+                df_test.to_csv(results_path / f"mean_cv_test_evalMet_and_acc_default.csv")
         else:
-                df_train.to_csv(os.path.join(results_folder, f"mean_cv_train_evalMet_and_acc_{hp_name}={hp_val}.csv"))
-                df_test.to_csv(os.path.join(results_folder, f"mean_cv_test_evalMet_and_acc_{hp_name}={hp_val}.csv"))
+                df_train.to_csv(results_path / f"mean_cv_train_evalMet_and_acc_{hp_name}={hp_val}.csv")
+                df_test.to_csv(results_path / f"mean_cv_test_evalMet_and_acc_{hp_name}={hp_val}.csv")
 
 def save_fixed_hp(results_folder, fixed_hp, cv_parameters):
-        file_path = os.path.join(results_folder, f"fixed_hyperparameters.txt")
+        results_path = Path(results_folder)
+        file_path = results_path / f"fixed_hyperparameters.txt"
         with open(file_path, "w") as f:
                 f.write("DEFAULT HYPERPARAMETERS\n")
                 for key, value in fixed_hp.items():
@@ -238,7 +242,7 @@ def save_fixed_hp(results_folder, fixed_hp, cv_parameters):
 if __name__ == '__main__':
         #------------------------------------------------------------------------------------------------------
         ### Settings
-        test = False
+        test = True
 
         ## Dataset 
         regridded = True
@@ -277,8 +281,7 @@ if __name__ == '__main__':
 
         #------------------------------------------------------------------------------------------------------
         ### Data preprocessing
-
-        df = load_obs_dataset(regrid=regridded, sampling_strategy=sampling_strategy, date="2020-01-01", pca=pca)
+        df = load_obs_dataset(root_folder=project_root, regrid=regridded, sampling_strategy=sampling_strategy, date="2020-01-01", pca=pca)
 
         if test:
                 if cv_parameters["type"] == "StratifiedKFold":
@@ -294,14 +297,14 @@ if __name__ == '__main__':
 
         #------------------------------------------------------------------------------------------------------
         # Create folder to save results in.
-        folder_manager = folderManager(ml_task="Classification", model_type="XGBoost", regrid=regridded, sampling_strategy=sampling_strategy)
+        folder_manager = folderManager(root_folder = project_root, ml_task="Classification", model_type="XGBoost", regrid=regridded, sampling_strategy=sampling_strategy)
 
         if test: 
                 add_to_filename = "manual_TEST"
         else:
                 add_to_filename = "manual"
         res_folder = folder_manager.hp_tuning_folder(cv_strategy=cv_parameters["type"], add_to_name=add_to_filename)
-        os.makedirs(res_folder, exist_ok=True)
+        Path(res_folder).mkdir(parents=True, exist_ok=True)
 
         ### Multiple hyperparameters
         ## Note that below, we exclude eta = 0.1 and reg_lambda = 1, because these are the same as model max_depth = 10

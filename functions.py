@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 from matplotlib.offsetbox import AnchoredText
 from matplotlib.colors import BoundaryNorm
 import pandas as pd
-import os
+from pathlib import Path
 import cartopy.crs as ccrs
 import re
 
@@ -16,8 +16,8 @@ np.random.seed(42)  # For reproducibility
 #%% Functions for observations data
 #---------------------------------------------------------------------------
 # Function to load one of the (Parquet) data sets obtained during preprocessing
-def load_obs_dataset(regrid:bool, sampling_strategy:str, date:str, pca=False):
-    data_folder = "/nethome/6281281/Thesis/Data/Observations/"
+def load_obs_dataset(root_folder: Path, regrid: bool, sampling_strategy: str, date: str, pca: bool = False):
+    data_folder = root_folder / "Data" / "Observations"
 
     regrid_folder = "Regridded" if regrid else "NotRegridded"
     if pca:
@@ -31,8 +31,8 @@ def load_obs_dataset(regrid:bool, sampling_strategy:str, date:str, pca=False):
 
     file_name = f"{date}_principal_components.parquet" if pca else f"{date}.parquet"
 
-    file_path = os.path.join(data_folder, regrid_folder, sampling_folder, file_name)
-    if not os.path.exists(file_path):
+    file_path = data_folder / regrid_folder / sampling_folder / file_name
+    if not file_path.exists():
         raise FileNotFoundError(f"No file found at {file_path}. Please check the path and filename.")
     
     df = pd.read_parquet(file_path)
@@ -46,15 +46,15 @@ def load_obs_dataset(regrid:bool, sampling_strategy:str, date:str, pca=False):
 ## Functions to select trajectory data based on time and depth criteria
 
 # Function to load preprocessed trajectory dataset for a given date
-def load_prep_traj_dataset(regrid:bool, date:str):
-    data_folder = "/nethome/6281281/Thesis/Data/Trajectories/"
+def load_prep_traj_dataset(root_folder: Path, regrid: bool, date: str):
+    data_folder = root_folder / "Data" / "Trajectories"
 
     regrid_folder = "Regridded/" if regrid else "NotRegridded/"
 
     file_name = f"{date}.nc"
 
-    file_path = os.path.join(data_folder, regrid_folder, file_name)
-    if not os.path.exists(file_path):
+    file_path = data_folder / regrid_folder / file_name
+    if not file_path.exists():
         raise FileNotFoundError(f"No file found at {file_path}. Please check the path and filename.")
     
     ds = xr.open_mfdataset(file_path)
@@ -175,6 +175,7 @@ def plot_traj_colored_by_variable(ax, ds, var_name, cmap, norm):
 # Function to load physical or BGC fields for a given date
 def load_field_data(folder:str, time:np.datetime64, var_name:str, var_type:str):
     time_str = np.datetime_as_string(time, unit='D')
+    folder_path = Path(folder)
 
     # match var_type:
     #     case "physical": variable_substr = f"psy4v3r1-daily_{var_name}"
@@ -185,7 +186,7 @@ def load_field_data(folder:str, time:np.datetime64, var_name:str, var_type:str):
         variable_substr = f"biomer4v2r1-weekly_{var_name}"
     
     try:
-        ds = xr.open_mfdataset(os.path.join(folder, f"{variable_substr}_{time_str}.nc"))
+        ds = xr.open_mfdataset(folder_path / f"{variable_substr}_{time_str}.nc")
     except FileNotFoundError:
         raise FileNotFoundError(f"No .nc files found in {folder} with '{time_str}' and '{variable_substr}' in the filename.")
     

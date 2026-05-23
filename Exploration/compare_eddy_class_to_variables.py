@@ -8,14 +8,18 @@ import cartopy.crs as ccrs
 import cartopy.feature as cfeature
 import cmocean.cm as ocm
 import os
+from pathlib import Path
 
 from scipy.spatial import ConvexHull
 
+import sys
+project_root = Path(__file__).absolute().parents[1]
+sys.path.insert(0, str(project_root))
 from functions import get_traj_min_max_lon_lat, plot_eddy_convex_hull, plot_traj_colored_by_inside_eddy, select_traj_time_depth_range, setup_map, plot_traj_colored_by_variable
 from functions import VariableLabelFormatter as vlf
 
 proj = ccrs.PlateCarree()
-variable_settings = pd.read_csv("variables.csv", sep=";").fillna("")
+variable_settings = pd.read_csv(project_root / "variables.csv", sep=",").fillna("")
 variable_settings.set_index('variable_name', inplace=True)
 
 # ds should only contain one obs (time)
@@ -124,12 +128,12 @@ def plot_variable_contours(ax, ds, variable_name, variable_settings, levels:int,
 # xarr
 
 ## Data from 2020-01-01 simulation with BGC
-load_folder = '/storage/shared/oceanparcels/output_data/data_Arjen/'
-xarr = xr.open_mfdataset(os.path.join(load_folder, '_particles_2020-01-01.zarr'))
+load_folder = Path('/storage/shared/oceanparcels/output_data/data_Arjen/')
+xarr = xr.open_mfdataset(load_folder / 'particles_2020-01-01.zarr')
 # xarr
 
 ## Data from preprocessed 2020-01-01 simulation
-# load_folder = '/nethome/6281281/Thesis/Data/'
+# load_folder = Path('/nethome/6281281/Thesis/Data/')
 # xarr = xr.open_mfdataset(os.path.join(load_folder, 'traj_preprocessed_2020-01-01.nc'))
 # xarr
 

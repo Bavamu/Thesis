@@ -1,23 +1,23 @@
 # Script to train a boosting classifier given a specific set of hyperparameters.
 import os
+from pathlib import Path
 import pandas as pd
-
-import sys
-sys.path.insert(1, '/nethome/6281281/Thesis/Classification')
-from functions_ml import splitter, get_accuracy, folderManager
 
 from xgboost import XGBClassifier
 from sklearn.model_selection import cross_val_score
 from sklearn.metrics import log_loss
 
 import sys
-sys.path.insert(1, '/nethome/6281281/Thesis/')
+project_root = Path(__file__).absolute().parents[2]
+sys.path.insert(0, str(project_root))
+
 from functions import load_obs_dataset
+from Classification.functions_ml import get_accuracy, splitter, folderManager
 
 
 # Methods to save a single trained model's hyperparameters to txt. 
-def save_model_hp(save_path: str, params: dict, accuracy: float = None, model_name: str = None):
-    with open(f"{save_path}hyperparameters.txt", "w") as f:
+def save_model_hp(save_path: Path, params: dict, accuracy: float = None, model_name: str = None):
+    with open(save_path / "hyperparameters.txt", "w") as f:
         for key, value in params.items():
             f.write(f"{key}: {value}\n")
         if accuracy:
@@ -26,7 +26,7 @@ def save_model_hp(save_path: str, params: dict, accuracy: float = None, model_na
 if __name__ == '__main__':
         #------------------------------------------------------------------------------------------------------
         ### Settings
-        test = False
+        test = True
 
         ## Dataset 
         # When using train_multiple.sh
@@ -67,7 +67,7 @@ if __name__ == '__main__':
         #------------------------------------------------------------------------------------------------------
         ### Execution
         ## Data preprocessing
-        df = load_obs_dataset(regrid=regridded, sampling_strategy=sampling_strategy, date="2020-01-01", pca=pca)
+        df = load_obs_dataset(root_folder=project_root, regrid=regridded, sampling_strategy=sampling_strategy, date="2020-01-01", pca=pca)
 
         if test:
                 param["n_estimators"] = 10
@@ -79,12 +79,12 @@ if __name__ == '__main__':
 
         #------------------------------------------------------------------------------------------------------
         # Create folder to save results in.
-        folder_manager = folderManager(ml_task="Classification", model_type="XGBoost", regrid=regridded, sampling_strategy=sampling_strategy)
+        folder_manager = folderManager(root_folder=project_root, ml_task="Classification", model_type="XGBoost", regrid=regridded, sampling_strategy=sampling_strategy)
 
         add_to_filename += "TEST" if test else ""
 
         res_folder = folder_manager.single_model_folder(add_to_name=add_to_filename)
-        os.makedirs(res_folder, exist_ok=True)
+        res_folder.mkdir(parents=True, exist_ok=True)
 
         ## Train model
         clf = XGBClassifier(**param)
@@ -99,6 +99,6 @@ if __name__ == '__main__':
         # Problem: using XGBClassifier in a sklearn pipeline causes an error when trying to save the model with joblib, because XGBClassifier does not have the attribute "_estimator_type" that is required for sklearn classifiers.
         # Solution: add the attribute "_estimator_type" to the XGBClassifier object before saving the model. This is a workaround and should be done with caution, as it may cause issues
         #clf._estimator_type = "classifier"
-        clf.save_model(f"{res_folder}model.json")
+        clf.save_model(res_folder / "model.json")
         save_model_hp(res_folder, param, accuracy=accuracy)
 

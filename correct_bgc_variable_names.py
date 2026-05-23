@@ -6,8 +6,9 @@ import joblib
 import numpy as np
 import pandas as pd
 import xarray as xr
-import os
+from pathlib import Path
 
+project_root = Path(__file__).absolute()
 
 # file_path = os.path.join(data_folder, file_name)
 
@@ -80,12 +81,12 @@ rename_dict = {"dia_Fe": "Fe_big",
 #-------------------------------------------------------------------------------------------------------
 ## Change variable names in model feature names. 
 #-------------------------------------------------------------------------------------------------------
-model_path = "/nethome/6281281/Thesis/Results/Classification/XGBoost/2026-01-15_14:43:00/"
-model = joblib.load(os.path.join(model_path, "model.joblib"))
+model_path = project_root / "Thesis" / "Results" / "Classification" / "XGBoost" / "2026-01-15_14_43_00"
+model = joblib.load(model_path / "model.joblib")
 feature_names = model.get_booster().feature_names.copy()
 for ii, feature_name in enumerate(feature_names):
     if feature_name in rename_dict.keys():
         feature_names[ii] = rename_dict[feature_name]
 
 model.get_booster().feature_names = feature_names
-joblib.dump(model, os.path.join(model_path, "_model.joblib"))
+joblib.dump(model, model_path / "_model.joblib")

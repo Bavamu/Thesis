@@ -1,11 +1,8 @@
 # Script to train a boosting classifier given a specific set of hyperparameters.
 import os
+from pathlib import Path
 import pandas as pd
 import numpy as np
-
-import sys
-sys.path.insert(1, '/nethome/6281281/Thesis/Classification')
-from functions_ml import splitter, get_accuracy, folderManager, TemporalStratifiedKFold
 
 from xgboost import XGBClassifier
 from sklearn.model_selection import StratifiedKFold, cross_validate
@@ -14,8 +11,11 @@ from sklearn.decomposition import PCA
 from sklearn.preprocessing import StandardScaler
 
 import sys
-sys.path.insert(1, '/nethome/6281281/Thesis/')
+project_root = Path(__file__).absolute().parents[2]
+sys.path.insert(0, str(project_root))
+
 from functions import load_obs_dataset
+from Classification.functions_ml import splitter, get_accuracy, folderManager, TemporalStratifiedKFold
 
 
 def train(X_train, Y_train, X_val, Y_val, fixed_hp:dict, n_pcs:np.ndarray, **kwargs):
@@ -49,8 +49,8 @@ def train(X_train, Y_train, X_val, Y_val, fixed_hp:dict, n_pcs:np.ndarray, **kwa
     results_df = pd.DataFrame(results)
     return results_df
 
-def save_fixed_hp(results_folder, fixed_hp, cv_parameters):
-        file_path = os.path.join(results_folder, f"fixed_hyperparameters.txt")
+def save_fixed_hp(results_folder:Path, fixed_hp, cv_parameters):
+        file_path = results_folder / f"fixed_hyperparameters.txt"
         with open(file_path, "w") as f:
             f.write("DEFAULT HYPERPARAMETERS\n")
             for key, value in fixed_hp.items():
@@ -104,7 +104,8 @@ if __name__ == '__main__':
         #------------------------------------------------------------------------------------------------------
         ### Execution
         ## Data preprocessing
-        df = load_obs_dataset(regrid=regridded, sampling_strategy=sampling_strategy, date="2020-01-01", pca=False)
+        df = load_obs_dataset(root_folder=project_root, regrid=regridded, sampling_strategy=sampling_strategy, date="2020-01-01", pca=True)
+
 
         if test:
                 df = df.sample(n=10000, random_state=42)
@@ -135,14 +136,13 @@ if __name__ == '__main__':
 
         #------------------------------------------------------------------------------------------------------
         # Create folder to save results in.
-        folder_manager = folderManager(ml_task="Classification", model_type="XGBoost", regrid=regridded, sampling_strategy=sampling_strategy)
+        folder_manager = folderManager(root_folder=project_root, ml_task="Classification", model_type="XGBoost", regrid=regridded, sampling_strategy=sampling_strategy)
 
         add_to_filename += cv_parameters["type"]
         add_to_filename += "TEST" if test else add_to_filename
 
         res_folder = folder_manager.single_model_folder(model_name = "PCA", add_to_name=add_to_filename)
-        os.makedirs(res_folder, exist_ok=True)
-
+        Path(res_folder).mkdir(parents=True, exist_ok=True)
 
         ## Train models on n PCA components
         results_df = train(pcs_train, Y_train, pcs_val, Y_val, fixed_hyperparameters, n_pca_components, 
@@ -150,7 +150,7 @@ if __name__ == '__main__':
                                n_jobs_xgb=8)
         
         ## Save results
-        results_df.to_csv(os.path.join(res_folder, f'accuracies.csv'), index=False)
+        results_df.to_csv(Path(res_folder) / f'accuracies.csv', index=False)
 
         # Save fixed hyperparameters
         save_fixed_hp(res_folder, fixed_hyperparameters, cv_parameters)

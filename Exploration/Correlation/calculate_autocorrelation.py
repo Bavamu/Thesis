@@ -1,12 +1,15 @@
 import xarray as xr
 import os
+from pathlib import Path
 import numpy as np
 import pandas as pd
-import sys
 
 from statsmodels.tsa.stattools import acf
 
-sys.path.insert(1, '/nethome/6281281/Thesis/')
+import sys
+project_root = Path(__file__).absolute().parents[2]
+sys.path.insert(0, str(project_root))
+
 from functions import load_prep_traj_dataset
 
 def sample_eddy_class(ds, eddy_class):
@@ -93,17 +96,17 @@ def plot_autocorr(ax, time, df_corr, variables):
     ax.legend()
 
 def results_folder(regrid:bool, date:str, test=False):
-    results_folder = '/nethome/6281281/Thesis/Results/Exploration/Trajectories/Preprocessed/'
+    results_folder = project_root / "Results" / "Exploration" / "Trajectories" / "Preprocessed"
     
     regrid_folder = "Regridded/" if regrid else "NotRegridded/"
     if test:
-        return f"{results_folder}{regrid_folder}autocorrelation/TEST_{date}/"
+        return results_folder / regrid_folder / f"autocorrelation/TEST_{date}/"
     else:
-        return f"{results_folder}{regrid_folder}autocorrelation/{date}/"
+        return results_folder / regrid_folder / f"autocorrelation/{date}/"
 
 
 ### Settings
-test = False
+test = True
 
 ## Dataset 
 regridded = True
@@ -116,7 +119,7 @@ variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso']
 #--------------------------------------------------------------------------------------
 ## Get autocorrelation times
 # Open dataset 
-ds = load_prep_traj_dataset(regrid=regridded, date=date) 
+ds = load_prep_traj_dataset(root_folder=project_root, regrid=regridded, date=date) 
 
 if test:
     ds = ds.isel(trajectory=slice(0, 10)) # Use only first 10 trajectories for testing

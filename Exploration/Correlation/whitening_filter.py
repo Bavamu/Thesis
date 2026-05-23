@@ -2,11 +2,14 @@
 Script to apply a VAR whitening filter to the preprocessed trajectory data. 
 '''
 import numpy as np
-import sys
+from pathlib import Path
 from sklearn.preprocessing import StandardScaler
 from statsmodels.tsa.api import VAR
 
-sys.path.insert(1, '/nethome/6281281/Thesis/')
+import sys
+project_root = Path(__file__).absolute().parents[2]
+sys.path.insert(0, str(project_root))
+
 from functions import load_prep_traj_dataset
 
 ## Whitening filter
@@ -43,7 +46,7 @@ def filter_trajectories(ds):
 
 #-----------------------------------------------------------------------------
 ### Settings
-test = False
+test = True
 
 ## Dataset 
 regridded = False
@@ -56,18 +59,16 @@ variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_m
 #--------------------------------------------------------------------------------------
 ## Get autocorrelation times
 # Open dataset 
-ds = load_prep_traj_dataset(regrid=regridded, date=date) 
+ds = load_prep_traj_dataset(root_folder=project_root, regrid=regridded, date=date) 
 
 if test:
     ds = ds.isel(trajectory=slice(0, 10)) # Use only first 10 trajectories for testing
-
-
 
 ## Test for one trajectory 
 import matplotlib.pyplot as plt
 from statsmodels.tsa.stattools import acf
 
-data = ds.isel(trajectory=100)[variables].to_array().T.values
+data = ds.isel(trajectory=0)[variables].to_array().T.values
 scaler = StandardScaler()
 scaled_data = scaler.fit_transform(data)
 

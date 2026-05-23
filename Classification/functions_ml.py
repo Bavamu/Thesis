@@ -141,10 +141,11 @@ class TemporalStratifiedKFold:
     def get_n_splits(self, X, y=None, groups=None):
         return self.n_splits
 
+# Note: root_folder should be a Path object pointing to the root folder of the project.
 class folderManager:
-    def __init__(self, ml_task:str,  model_type:str, regrid:bool, sampling_strategy:str):
-        self.time_str = time.strftime('%Y-%m-%d_%H:%M:%S')
-        results_folder = '/nethome/6281281/Thesis/Results/'
+    def __init__(self, root_folder, ml_task:str,  model_type:str, regrid:bool, sampling_strategy:str):
+        self.time_str = time.strftime('%Y-%m-%d_%H_%M_%S')
+        results_folder = root_folder / "Results/"
 
         assert ml_task in ["Classification", "Clustering"], "Invalid machine learning task. Please choose either 'Classification' or 'Clustering'."
 
@@ -155,19 +156,18 @@ class folderManager:
         elif sampling_strategy == "equal class per time":
              self.sampling_strategy = "EqualClassPerTime"
 
-        self._base_folder = f"{results_folder}{ml_task}/{model_type}/{regrid_folder}/{self.sampling_strategy}/"
-        #self.trained_models_folder = f"{self.base_folder}trained_models/"
-        #self.hp_tuning_folder = f"{self.base_folder}hp_tuning/"
+        #self._base_folder = f"{results_folder}{ml_task}/{model_type}/{regrid_folder}/{self.sampling_strategy}/"
+        self._base_folder = results_folder / ml_task / model_type / regrid_folder / self.sampling_strategy 
 
         # If no model name is specified in the methods to save a single model, the name of the model will be the time at which the MLModelSaver class is instantiated. This ensures that the model name is unique and that models are not overwritten when saving multiple models with the same name.
-        self.model_default_name = time.strftime('%Y-%m-%d_%H:%M:%S') 
+        self.model_default_name = time.strftime('%Y-%m-%d_%H_%M_%S') 
 
     def single_model_folder(self, model_name:str=None, add_to_name:str=None):
         if model_name is None:
             model_name = self.model_default_name
         if add_to_name:
             model_name = f"{model_name}_{add_to_name}"
-        save_path = f"{self._base_folder}trained_models/{model_name}/"
+        save_path = self._base_folder / "trained_models" / model_name
         return save_path
     
     def hp_tuning_folder(self, cv_strategy:str, add_to_name:str=None):
@@ -176,8 +176,7 @@ class folderManager:
         elif self.sampling_strategy == "equal class per time": 
             assert cv_strategy != "", "Please specify CV strategy when using equal class per time sampling."
         
-        return f"{self._base_folder}hp_tuning/{cv_strategy}_{add_to_name}/"
-   
+        return self._base_folder / "hp_tuning" / f"{cv_strategy}_{add_to_name}"
     # Method to save a single trained model. 
     def save_model(self, model):
         joblib.dump(model, f"{self.save_path}model.joblib")

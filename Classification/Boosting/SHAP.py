@@ -5,50 +5,53 @@ import matplotlib.pyplot as plt
 import xarray as xr
 import pandas as pd
 import os
+from pathlib import Path
 import xgboost
 import joblib
 
 import shap
 
 import sys
-sys.path.insert(1, '/nethome/6281281/Thesis/Classification')
-from functions_ml import splitter, get_accuracy, get_accuracy_hyperparameter, grid_search, acc_hyperparameter_plot
-sys.path.insert(1, '/nethome/6281281/Thesis/')
+project_root = Path(__file__).absolute().parents[2]
+sys.path.insert(0, str(project_root))
 
-variable_settings = pd.read_csv("/nethome/6281281/Thesis/variables.csv", sep=";").fillna("")
+from functions import load_obs_dataset
+from Classification.functions_ml import splitter, get_accuracy, get_accuracy_hyperparameter, grid_search, acc_hyperparameter_plot
+
+variable_settings = pd.read_csv(project_root / "variables.csv", sep=",").fillna("")
 variable_settings.set_index('variable_name', inplace=True)
 
-# For some reason, importing load_obs_dataset from functions causes a circular import error. So I copy the function here.
-def load_obs_dataset(regrid:bool, sampling_strategy:str, date:str, pca=False):
-    data_folder = "/nethome/6281281/Thesis/Data/Observations/"
+# # For some reason, importing load_obs_dataset from functions causes a circular import error. So I copy the function here.
+# def load_obs_dataset(regrid:bool, sampling_strategy:str, date:str, pca=False):
+#     data_folder = "/nethome/6281281/Thesis/Data/Observations/"
 
-    regrid_folder = "Regridded" if regrid else "NotRegridded"
-    if pca:
-        regrid_folder += "_PCA/"
-    else:
-        regrid_folder += "/"
+#     regrid_folder = "Regridded" if regrid else "NotRegridded"
+#     if pca:
+#         regrid_folder += "_PCA/"
+#     else:
+#         regrid_folder += "/"
 
-    match sampling_strategy:
-        case 'equal class': sampling_folder = "EqualClass/"
-        case 'equal class per time': sampling_folder = "EqualClassPerTime/"
+#     match sampling_strategy:
+#         case 'equal class': sampling_folder = "EqualClass/"
+#         case 'equal class per time': sampling_folder = "EqualClassPerTime/"
 
-    file_name = f"{date}_principal_components.parquet" if pca else f"{date}.parquet"
+#     file_name = f"{date}_principal_components.parquet" if pca else f"{date}.parquet"
 
-    file_path = os.path.join(data_folder, regrid_folder, sampling_folder, file_name)
-    if not os.path.exists(file_path):
-        raise FileNotFoundError(f"No file found at {file_path}. Please check the path and filename.")
+#     file_path = os.path.join(data_folder, regrid_folder, sampling_folder, file_name)
+#     if not os.path.exists(file_path):
+#         raise FileNotFoundError(f"No file found at {file_path}. Please check the path and filename.")
     
-    df = pd.read_parquet(file_path)
-    return df
+#     df = pd.read_parquet(file_path)
+#     return df
 
 ### Data preprocessing
 ## Preprocessed data loading
 #------------------------------------------------------------------------------------------------------
-test = False
+test = True
 
-base_path = "/nethome/6281281/Thesis/Results/Classification/XGBoost/"
-model_paths = ["NotRegridded/EqualClassPerTime/trained_models/2026-05-02_21:10:37",
-               "Regridded/EqualClassPerTime/trained_models/2026-05-02_21:09:35"
+base_path = project_root / "Results" / "Classification" / "XGBoost"
+model_paths = ["NotRegridded/EqualClassPerTime/trained_models/2026-05-02_21_10_37",
+               "Regridded/EqualClassPerTime/trained_models/2026-05-02_21_09_35"
             ]
 
 ## Dataset 
@@ -68,12 +71,12 @@ train_test_ratio = (0.75, 0.25)
 for _path, _regrid, _sampling in zip(model_paths, regridded, sampling_strategy):
     ## Load model and data
     print(f"Processing model: {_path}")
-    res_folder = os.path.join(base_path, _path)
+    res_folder = base_path / _path
 
     model = xgboost.XGBClassifier()
-    model.load_model(os.path.join(res_folder, "model.json"))
+    model.load_model(res_folder / "model.json")
 
-    df = load_obs_dataset(regrid=_regrid, sampling_strategy=_sampling, date="2020-01-01")
+    df = load_obs_dataset(root_folder=project_root, regrid=_regrid, sampling_strategy=_sampling, date="2020-01-01")
 
     if test:
             df = df.sample(n=1000, random_state=42)
@@ -103,7 +106,7 @@ for _path, _regrid, _sampling in zip(model_paths, regridded, sampling_strategy):
 
     # Save shap_values to model_path
     file_name = "shap_values_TEST.joblib" if test else "shap_values.joblib"
-    joblib.dump(shap_values, os.path.join(res_folder, file_name))
+    joblib.dump(shap_values, res_folder / file_name)
 
 
 # Separate plots for each class
