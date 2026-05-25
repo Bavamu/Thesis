@@ -7,11 +7,9 @@
 *.jpg
 *.png
 *.gif
-*.txt
 *.e
 *.o
 *.pyc
 *.joblib
-*.csv
 *.nc
 *.npy
