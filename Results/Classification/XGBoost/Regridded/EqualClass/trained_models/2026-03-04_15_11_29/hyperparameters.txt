@@ -1,0 +1,15 @@
+objective: multi:softprob
+num_class: 3
+eval_metric: mlogloss
+max_depth: 9
+n_estimators: 1428
+colsample_bytree: 0.8420682026174398
+eta: 0.054011719000642104
+reg_lambda: 15.831881297525936
+tree_method: hist
+n_jobs: 20
+random_state: 42
+
+ Accuracy on test data: 0.9390973116907244
+
+This model is trained with the same hyperparameters as obs_preprocessed_noTime_2020-01-01/XGBoost/2026-01-15_14:43:00 in order to check whether regridding the temperature and salinity fields results in a lower PFI for these variables. 

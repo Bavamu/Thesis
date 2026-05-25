@@ -1,0 +1,20 @@
+Hyperparameter Tuning Information
+	 N trials: 119
+	 Best trial:
+	 log-loss: 0.12233044318558099
+	 Params:
+	 	 max_depth: 10
+	 	 n_estimators: 1957
+	 	 colsample_bytree: 0.9164231678305466
+	 	 eta: 0.0980527412457512
+	 	 reg_lambda: 1.9059432937093645
+
+ Train-test split ratio: (0.75, 0.25)
+
+ Accuracy on test data: 0.9498121853708489
+
+ Cross-validation folds: 3
+
+ Random state: 26
+
+ Timeout: 86400

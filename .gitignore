@@ -4,6 +4,15 @@
 /__pycache__
 /Classification/__pycache__
 /nethome/6281281/Thesis/Classification/Clustering/Wichmann2020
+/OLD_results/
+*TEST*
+*df_corr*
+*df_lag*
+*df_std*
+*mean_cv*
+*/caption.txt
+*/hist_bin_edges.csv
+variables.csv
 *.jpg
 *.png
 *.gif
