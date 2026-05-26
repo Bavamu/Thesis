@@ -25,7 +25,7 @@ def get_background_dataset(X_test, Y_test, n_samples_per_class):
     def group_sample(df_group, n): # Function to sample one random observation per class 
             indices = df_group.index.to_numpy(copy=True) 
             rand_ind = np.random.randint(n, size=(1))
-            return indices[n]
+            return indices[rand_ind[0]]
 
     df = X_test.copy()
     df["inside_eddy"] = Y_test
@@ -36,10 +36,10 @@ def get_background_dataset(X_test, Y_test, n_samples_per_class):
     indices = np.zeros((3, n_samples_per_class), dtype=int)
 
     for cl in range(3):
-        df_grouped = df[df.inside_eddy == 0].groupby(by=["obs"])
+        df_grouped = df[df.inside_eddy == cl].groupby(by=["obs"])
         ind = df_grouped.apply(lambda group: group_sample(group, N))
 
-        indices[cl] = ind[np.random.randint(N, size=(n_samples_per_class))].values
+        indices[cl] = ind[np.random.choice(range(381), size=(n_samples_per_class), replace=False)].values
 
     indices = indices.flatten()
 
@@ -69,10 +69,10 @@ if __name__ == '__main__':
     ### Data preprocessing
     ## Preprocessed data loading
     #------------------------------------------------------------------------------------------------------
-    test = True
+    test = False
 
     base_path = project_root / "Results" / "Classification" / "XGBoost"
-    model_paths = ["NotRegridded/EqualClassPerTime/trained_models/2026-05-02_21_10_37",
+    model_paths = ["NotRegridded/EqualClassPerTime/trained_models/2026-05-02_21_10_37_XGB_seed=42",
                     ]
 
     ## Dataset 
@@ -80,7 +80,9 @@ if __name__ == '__main__':
     sampling_strategy = ["equal class per time"]
     #cv_strategy = "StratifiedKFold" #"StratifiedKFold" or "TemporalStratifiedKFold". This parameter is only used to save the model to the correct folder
 
-    variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'Fe_big', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
+    #variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'Fe_big', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
+    variables = ["phyto", "zoo_meso", "GOC", "POC", "NO3", "PAR", "alka", "O2", "conservative_temperature", "absolute_salinity"]
+
     #variables = ['conservative_temperature', 'absolute_salinity']
 
     ## SHAP type
@@ -100,7 +102,7 @@ if __name__ == '__main__':
         df = load_obs_dataset(root_folder=project_root, regrid=_regrid, sampling_strategy=_sampling, date="2020-01-01")
 
         if test:
-            df = df.sample(n=1000, random_state=42)
+            df = df.sample(n=100000, random_state=42)
 
         X_train, X_val, Y_train, Y_val = splitter.split(df, train_test_ratio, _sampling)
         del df
@@ -110,11 +112,13 @@ if __name__ == '__main__':
             X_bg, X_val, Y_bg, Y_val = get_background_dataset(X_val, Y_val, n_samples_per_class=100)
             explainer = shap.TreeExplainer(model, data=X_bg[variables], feature_perturbation="interventional")
             shap_values = explainer(X_val[variables]) # Shape: (n_samples, n_variables, n_classes (3))
+            file_name = "shap_interventional"
 
         elif shap_type == "tree_path_dependent":
             ## Calculate SHAP values
             explainer = shap.TreeExplainer(model)
             shap_values = explainer(X_val[variables]) # Shape: (n_samples, n_variables, n_classes (3))
+            file_name = "shap_tree_path_dependent"
 
         # var_symbols = []
         # for ii, var in enumerate(variables):
@@ -126,7 +130,7 @@ if __name__ == '__main__':
         # shap_values.feature_names = var_symbols
 
         # Save shap_values to model_path
-        file_name = "shap_values_TEST.joblib" if test else "shap_values.joblib"
+        file_name += "_TEST.joblib" if test else ".joblib"
         #joblib.dump(shap_values, res_folder / file_name)
 
 
