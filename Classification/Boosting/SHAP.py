@@ -1,6 +1,6 @@
 ## Note: don't name this file "shap.py" (= name of the imported library) or "shapely.py" (in functions.py, cartopy is imported, which imports the geospatial library shapely)
 
-#import numpy as np
+import numpy as np
 import matplotlib.pyplot as plt
 import xarray as xr
 import pandas as pd
@@ -21,92 +21,113 @@ from Classification.functions_ml import splitter, get_accuracy, get_accuracy_hyp
 variable_settings = pd.read_csv(project_root / "variables.csv", sep=",").fillna("")
 variable_settings.set_index('variable_name', inplace=True)
 
-# # For some reason, importing load_obs_dataset from functions causes a circular import error. So I copy the function here.
-# def load_obs_dataset(regrid:bool, sampling_strategy:str, date:str, pca=False):
-#     data_folder = "/nethome/6281281/Thesis/Data/Observations/"
+def get_background_dataset(X_test, Y_test, n_samples_per_class):
+    def group_sample(df_group, n): # Function to sample one random observation per class 
+            indices = df_group.index.to_numpy(copy=True) 
+            rand_ind = np.random.randint(n, size=(1))
+            return indices[n]
 
-#     regrid_folder = "Regridded" if regrid else "NotRegridded"
-#     if pca:
-#         regrid_folder += "_PCA/"
-#     else:
-#         regrid_folder += "/"
+    df = X_test.copy()
+    df["inside_eddy"] = Y_test
 
-#     match sampling_strategy:
-#         case 'equal class': sampling_folder = "EqualClass/"
-#         case 'equal class per time': sampling_folder = "EqualClassPerTime/"
+    # Count the number of samples per class per observation
+    N = df[(df["obs"] == 0) & (df["inside_eddy"] == 0)].shape[0]
 
-#     file_name = f"{date}_principal_components.parquet" if pca else f"{date}.parquet"
+    indices = np.zeros((3, n_samples_per_class), dtype=int)
 
-#     file_path = os.path.join(data_folder, regrid_folder, sampling_folder, file_name)
-#     if not os.path.exists(file_path):
-#         raise FileNotFoundError(f"No file found at {file_path}. Please check the path and filename.")
-    
-#     df = pd.read_parquet(file_path)
-#     return df
+    for cl in range(3):
+        df_grouped = df[df.inside_eddy == 0].groupby(by=["obs"])
+        ind = df_grouped.apply(lambda group: group_sample(group, N))
 
-### Data preprocessing
-## Preprocessed data loading
-#------------------------------------------------------------------------------------------------------
-test = True
+        indices[cl] = ind[np.random.randint(N, size=(n_samples_per_class))].values
 
-base_path = project_root / "Results" / "Classification" / "XGBoost"
-model_paths = ["NotRegridded/EqualClassPerTime/trained_models/2026-05-02_21_10_37",
-               "Regridded/EqualClassPerTime/trained_models/2026-05-02_21_09_35"
-            ]
+    indices = indices.flatten()
 
-## Dataset 
-regridded = ["False", "True"]
-sampling_strategy = ["equal class per time", "equal class per time"]
-#cv_strategy = "StratifiedKFold" #"StratifiedKFold" or "TemporalStratifiedKFold". This parameter is only used to save the model to the correct folder
+    df_bg = df.loc[indices] # df of samples in background
+    df_test = df.drop(indices)
 
-variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'Fe_big', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
-#variables = ['conservative_temperature', 'absolute_salinity']
+    X_bg = df_bg.drop(columns=["inside_eddy"])
+    X_tst = df_test.drop(columns=["inside_eddy"])
+    Y_bg = df_bg['inside_eddy'].astype("int64")
+    Y_tst = df_test['inside_eddy'].astype("int64")
 
-## Machine learning
-# Train-test split
-train_test_ratio = (0.75, 0.25)
+    return X_bg, X_tst, Y_bg, Y_tst
+
+    # X_test.groupby(by=["obs")
+
+    # for cl in range(3):
+    #     obs_background = rng.choice(381, size=n_samples_per_class, replace=False) # 381 is the number of observations in each class in the test set
+    #     mask = X_test.obs.isin(obs_background) & (Y_test == cl)
+
+
+
 
 #------------------------------------------------------------------------------------------------------
+
 ### Execution
-for _path, _regrid, _sampling in zip(model_paths, regridded, sampling_strategy):
-    ## Load model and data
-    print(f"Processing model: {_path}")
-    res_folder = base_path / _path
+if __name__ == '__main__':
+    ### Data preprocessing
+    ## Preprocessed data loading
+    #------------------------------------------------------------------------------------------------------
+    test = True
 
-    model = xgboost.XGBClassifier()
-    model.load_model(res_folder / "model.json")
+    base_path = project_root / "Results" / "Classification" / "XGBoost"
+    model_paths = ["NotRegridded/EqualClassPerTime/trained_models/2026-05-02_21_10_37",
+                    ]
 
-    df = load_obs_dataset(root_folder=project_root, regrid=_regrid, sampling_strategy=_sampling, date="2020-01-01")
+    ## Dataset 
+    regridded = ["False"]
+    sampling_strategy = ["equal class per time"]
+    #cv_strategy = "StratifiedKFold" #"StratifiedKFold" or "TemporalStratifiedKFold". This parameter is only used to save the model to the correct folder
 
-    if test:
+    variables = ['conservative_temperature', 'absolute_salinity', 'zoo_meso', 'zoo_micro', 'alka', 'Fe_big', 'CaCO3', 'CHL', 'dia_chl', 'dia_Fe','DIC', 'DOC', 'dia_Si', 'Fe', 'GOC', 'GSI', 'CHL_nano', 'nanophyto_Fe', 'NH4', 'NO3', 'PP', 'O2', 'PAR', 'PH', 'dia', 'phyto', 'nanophyto', 'PO4', 'POC', 'Fe_small']
+    #variables = ['conservative_temperature', 'absolute_salinity']
+
+    ## SHAP type
+    shap_type = "interventional" # "interventional" or "tree_path_dependent". 
+
+    ## Machine learning
+    # Train-test split
+    train_test_ratio = (0.75, 0.25)
+    for _path, _regrid, _sampling in zip(model_paths, regridded, sampling_strategy):
+        ## Load model and data
+        print(f"Processing model: {_path}")
+        res_folder = base_path / _path
+
+        model = xgboost.XGBClassifier()
+        model.load_model(res_folder / "model.json")
+
+        df = load_obs_dataset(root_folder=project_root, regrid=_regrid, sampling_strategy=_sampling, date="2020-01-01")
+
+        if test:
             df = df.sample(n=1000, random_state=42)
 
-    X_train, X_val, Y_train, Y_val = splitter.split(df, train_test_ratio, _sampling)
-    del df
-    del X_train, Y_train
+        X_train, X_val, Y_train, Y_val = splitter.split(df, train_test_ratio, _sampling)
+        del df
+        del X_train, Y_train
 
+        if shap_type == "interventional":
+            X_bg, X_val, Y_bg, Y_val = get_background_dataset(X_val, Y_val, n_samples_per_class=100)
+            explainer = shap.TreeExplainer(model, data=X_bg[variables], feature_perturbation="interventional")
+            shap_values = explainer(X_val[variables]) # Shape: (n_samples, n_variables, n_classes (3))
 
-    #------------------------------------------------------------------------------------------------------
-    ## Calculate SHAP values
-    explainer = shap.TreeExplainer(model)
-    shap_values = explainer(X_val[variables]) # Shape: (n_samples, n_variables, n_classes (3))
+        elif shap_type == "tree_path_dependent":
+            ## Calculate SHAP values
+            explainer = shap.TreeExplainer(model)
+            shap_values = explainer(X_val[variables]) # Shape: (n_samples, n_variables, n_classes (3))
 
-    ## Get shap values directly from xgboost model (doesn't work with sklearn wrapper)
-    # n_jobs = int(os.environ.get("SLURM_CPUS_PER_TASK", 1))
-    # shap_values = model.predict(X_val[variables], pred_contribs=True, n_jobs=n_jobs)
+        # var_symbols = []
+        # for ii, var in enumerate(variables):
+        #     symbol = "${}$".format(variable_settings.loc[var, 'symbol'])
+        #     match symbol:
+        #         case "$$": var_symbols.append(var)
+        #         case _: var_symbols.append(symbol)
 
-    var_symbols = []
-    for ii, var in enumerate(variables):
-        symbol = "${}$".format(variable_settings.loc[var, 'symbol'])
-        match symbol:
-            case "$$": var_symbols.append(var)
-            case _: var_symbols.append(symbol)
+        # shap_values.feature_names = var_symbols
 
-    shap_values.feature_names = var_symbols
-
-    # Save shap_values to model_path
-    file_name = "shap_values_TEST.joblib" if test else "shap_values.joblib"
-    joblib.dump(shap_values, res_folder / file_name)
+        # Save shap_values to model_path
+        file_name = "shap_values_TEST.joblib" if test else "shap_values.joblib"
+        #joblib.dump(shap_values, res_folder / file_name)
 
 
 # Separate plots for each class
