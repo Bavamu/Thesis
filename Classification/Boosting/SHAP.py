@@ -86,7 +86,7 @@ if __name__ == '__main__':
     #variables = ['conservative_temperature', 'absolute_salinity']
 
     ## SHAP type
-    shap_type = "interventional" # "interventional" or "tree_path_dependent". 
+    shap_type = "interventional" # "interventional" or "tree path dependent". 
 
     ## Machine learning
     # Train-test split
@@ -114,7 +114,7 @@ if __name__ == '__main__':
             shap_values = explainer(X_val[variables]) # Shape: (n_samples, n_variables, n_classes (3))
             file_name = "shap_interventional"
 
-        elif shap_type == "tree_path_dependent":
+        elif shap_type == "tree path dependent":
             ## Calculate SHAP values
             explainer = shap.TreeExplainer(model)
             shap_values = explainer(X_val[variables]) # Shape: (n_samples, n_variables, n_classes (3))
