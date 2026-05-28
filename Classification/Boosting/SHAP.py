@@ -72,8 +72,8 @@ if __name__ == '__main__':
     test = False
 
     base_path = project_root / "Results" / "Classification" / "XGBoost"
-    model_paths = ["NotRegridded/EqualClassPerTime/trained_models/2026-05-02_21_10_37_XGB_seed=42",
-                    ]
+    #model_paths = ["NotRegridded/EqualClassPerTime/trained_models/2026-05-02_21_10_37_XGB_seed=42"]
+    model_paths = ["NotRegridded/EqualClassPerTime/trained_models/2026-05-25_11_17_44_sel_vars_XGB_seed=42"]
 
     ## Dataset 
     regridded = ["False"]
@@ -101,8 +101,8 @@ if __name__ == '__main__':
 
         df = load_obs_dataset(root_folder=project_root, regrid=_regrid, sampling_strategy=_sampling, date="2020-01-01")
 
-        if test:
-            df = df.sample(n=100000, random_state=42)
+        # if test:
+        #     df = df.sample(n=500000, random_state=42)
 
         X_train, X_val, Y_train, Y_val = splitter.split(df, train_test_ratio, _sampling)
         del df
@@ -131,7 +131,7 @@ if __name__ == '__main__':
 
         # Save shap_values to model_path
         file_name += "_TEST.joblib" if test else ".joblib"
-        #joblib.dump(shap_values, res_folder / file_name)
+        joblib.dump(shap_values, res_folder / file_name)
 
 
 # Separate plots for each class
