@@ -286,3 +286,35 @@ def acc_hyperparameter_plot(ax, hp_name, hp_values, acc_values, hp_default:dict=
     ax.set_ylabel('Test Accuracy')
 
     #if hp_default:
+
+def get_SHAP_background_dataset(X_test, Y_test, n_samples_per_class):
+    def group_sample(df_group, n): # Function to sample one random observation per obs (for each class) 
+            indices = df_group.index.to_numpy(copy=True) 
+            rand_ind = np.random.randint(n, size=(1))
+            return indices[rand_ind[0]]
+
+    df = X_test.copy()
+    df["inside_eddy"] = Y_test
+
+    # Count the number of samples per class per observation
+    N = df[(df["obs"] == 0) & (df["inside_eddy"] == 0)].shape[0]
+
+    indices = np.zeros((3, n_samples_per_class), dtype=int)
+
+    for cl in range(3):
+        df_grouped = df[df.inside_eddy == cl].groupby(by=["obs"])
+        ind = df_grouped.apply(lambda group: group_sample(group, N))
+
+        indices[cl] = ind[np.random.choice(range(381), size=(n_samples_per_class), replace=False)].values
+
+    indices = indices.flatten()
+
+    df_bg = df.loc[indices] # df of samples in background
+    df_test = df.drop(indices)
+
+    X_bg = df_bg.drop(columns=["inside_eddy"])
+    X_tst = df_test.drop(columns=["inside_eddy"])
+    Y_bg = df_bg['inside_eddy'].astype("int64")
+    Y_tst = df_test['inside_eddy'].astype("int64")
+
+    return X_bg, X_tst, Y_bg, Y_tst
