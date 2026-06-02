@@ -43,7 +43,7 @@ if __name__ == '__main__':
     model_paths = ["NotRegridded/EqualClassPerTime/trained_models/2026-05-25_11_17_44_sel_vars_XGB_seed=42"]
 
     ## Dataset 
-    regridded = ["False"]
+    regridded = [False]
     sampling_strategy = ["equal class per time"]
     #cv_strategy = "StratifiedKFold" #"StratifiedKFold" or "TemporalStratifiedKFold". This parameter is only used to save the model to the correct folder
 
