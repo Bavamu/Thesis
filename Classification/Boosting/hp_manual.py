@@ -245,7 +245,7 @@ if __name__ == '__main__':
         test = True
 
         ## Dataset 
-        regridded = True
+        regridded = False
         sampling_strategy = 'equal class per time' # 'equal class' or 'equal class per time'
         pca = False
 

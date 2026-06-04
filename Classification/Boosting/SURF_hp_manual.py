@@ -242,7 +242,7 @@ def save_fixed_hp(results_folder, fixed_hp, cv_parameters):
 if __name__ == '__main__':
         #------------------------------------------------------------------------------------------------------
         ### Settings
-        test = True
+        test = False
 
         ## Dataset 
         regridded = False
@@ -277,7 +277,7 @@ if __name__ == '__main__':
                                 "random_state": 42,
                                 }
         n_trees = 5000 if not test else 5 
-        n_jobs_xgb = 12
+        n_jobs_xgb = 14
 
         #------------------------------------------------------------------------------------------------------
         ### Data preprocessing
@@ -300,17 +300,16 @@ if __name__ == '__main__':
         folder_manager = folderManager(root_folder = project_root, ml_task="Classification", model_type="XGBoost", regrid=regridded, sampling_strategy=sampling_strategy)
 
         if test: 
-                add_to_filename = "manual_TEST"
+                add_to_filename = "manual_TEST_kfolds=5"
         else:
-                add_to_filename = "manual"
+                add_to_filename = "manual_kfolds=5"
         res_folder = folder_manager.hp_tuning_folder(cv_strategy=cv_parameters["type"], add_to_name=add_to_filename)
         Path(res_folder).mkdir(parents=True, exist_ok=True)
 
         ### Multiple hyperparameters
         ## Note that below, we exclude eta = 0.1 and reg_lambda = 1, because these are the same as model max_depth = 10
-        for hp_name, hp_values in zip(["max_depth", "eta", "reg_lambda"], [[2, 4, 6, 8, 10, 15, 20], [0.01, 0.05, 0.1, 0.5], [0, 1, 5, 10]]):
-        #for hp_name, hp_values in zip(["eta", "reg_lambda"], [[0.05, 0.1, 0.5], [0, 1, 5, 10]]):
-        #for hp_name, hp_values in zip(["max_depth"], [[2, 4]]):
+        #for hp_name, hp_values in zip(["max_depth", "eta", "reg_lambda"], [[2, 4, 6, 8, 10, 15, 20], [0.01, 0.05, 0.1, 0.5], [0, 1, 5, 10]]):
+        for hp_name, hp_values in zip(["eta", "reg_lambda"], [[0.5], [0, 5, 10]]):
                 tune_hyperparameter(res_folder, hp_name=hp_name, hp_values=hp_values, N_trees=n_trees, fixed_hp=fixed_hyperparameters, cv_par=cv_parameters, X_train=X_train, Y_train=Y_train, variables=variables)
 
         save_fixed_hp(res_folder, fixed_hyperparameters, cv_parameters)
