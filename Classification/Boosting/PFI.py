@@ -16,9 +16,6 @@ sys.path.insert(0, str(project_root))
 from functions import load_obs_dataset
 from Classification.functions_ml import splitter, get_accuracy, get_accuracy_hyperparameter, grid_search, acc_hyperparameter_plot
 
-
-
-
 ### Data preprocessing
 ## Preprocessed data loading
 #------------------------------------------------------------------------------------------------------
@@ -42,7 +39,7 @@ model_paths = ["NotRegridded/EqualClassPerTime/trained_models/2026-05-05_10_45_5
             ]
 
 ## Dataset 
-regridded = ["False", "False","False","False","True", "True","True","True"] # Whether the dataset was regridded or not. This parameter is only used to save the model to the correct folder
+regridded = [False, False, False, False, True, True,True,True] # Whether the dataset was regridded or not. This parameter is only used to save the model to the correct folder
 sampling_strategy = ["equal class per time"] * len(model_paths) 
 #cv_strategy = "StratifiedKFold" #"StratifiedKFold" or "TemporalStratifiedKFold". This parameter is only used to save the model to the correct folder
 

@@ -77,7 +77,7 @@ if __name__ == '__main__':
             X_val, _, Y_val, _ = get_SHAP_background_dataset(X_val, Y_val, n_samples_per_class=380) 
 
         if shap_type == "interventional":
-            X_bg, X_val, Y_bg, Y_val = get_SHAP_background_dataset(X_val, Y_val, n_samples_per_class=2)
+            X_bg, X_val, Y_bg, Y_val = get_SHAP_background_dataset(X_val, Y_val, n_samples_per_class=100)
             explainer = shap.TreeExplainer(model, data=X_bg[variables], feature_perturbation="interventional")
             shap_values = explainer(X_val[variables]) # Shape: (n_samples, n_variables, n_classes (3))
             file_name = "shap_interventional"
