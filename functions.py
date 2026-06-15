@@ -308,16 +308,42 @@ def add_panel_label(ax, panel_label, **kwargs):
     ax.add_artist(at)
 
 ## Functions for setting up maps with cartopy
-def setup_map(ax, extent=None, xlocs=None, ylocs=None, **kwargs):
-    if not extent:
-        extent = [-5, 10.5, 67, 72.5]
+# def setup_map(ax, extent=None, xlocs=None, ylocs=None, **kwargs):
+#     if not extent:
+#         extent = [-5, 10.5, 67, 72.5]
     
-    fontsize = kwargs.get('fontsize', 14)
+#     fontsize = kwargs.get('fontsize', 14)
     
-    projection = kwargs.get('projection', ccrs.PlateCarree())
+#     projection = kwargs.get('projection', ccrs.PlateCarree())
 
-    ax.set_extent(extent, crs=projection)
+#     ax.set_extent(extent, crs=projection)
 
+#     # If xlocs, ylocs are not provided, let cartopy choose the locations 
+#     # of the gridlines automatically. Ohterwise, use the provided locations.
+#     if (xlocs is None) and (ylocs is None):
+#         gl = ax.gridlines(draw_labels=True, linestyle='--', alpha=0.7)
+#     else:
+#         gl = ax.gridlines(draw_labels=True, linestyle='--', alpha=0.7,
+#                           xlocs=xlocs, ylocs=ylocs)
+#     hide_gl = kwargs.get('hide_gl', ['right', 'top'])
+#     if 'bottom' in hide_gl:
+#         gl.bottom_labels = False
+#     if 'top' in hide_gl:
+#         gl.top_labels = False
+#     if 'right' in hide_gl:
+#         gl.right_labels = False
+#     if 'left' in hide_gl:
+#         gl.left_labels = False
+#     gl.xlabel_style = {'size': fontsize, 'color': 'black'} 
+#     gl.ylabel_style = {'size': fontsize, 'color': 'black'}
+
+def map_format(ax, **kwargs):
+    gridline_fontsize = kwargs.get('gridline_fontsize', 12)
+    extent = kwargs.get('extent', [-4, 10.5, 67, 72])
+    xlocs = kwargs.get('xlocs', None)
+    ylocs = kwargs.get('ylocs', None)
+
+    ax.set_extent(extent, crs=ccrs.PlateCarree())
     # If xlocs, ylocs are not provided, let cartopy choose the locations 
     # of the gridlines automatically. Ohterwise, use the provided locations.
     if (xlocs is None) and (ylocs is None):
@@ -325,17 +351,23 @@ def setup_map(ax, extent=None, xlocs=None, ylocs=None, **kwargs):
     else:
         gl = ax.gridlines(draw_labels=True, linestyle='--', alpha=0.7,
                           xlocs=xlocs, ylocs=ylocs)
-    hide_gl = kwargs.get('hide_gl', ['right', 'top'])
-    if 'bottom' in hide_gl:
-        gl.bottom_labels = False
-    if 'top' in hide_gl:
-        gl.top_labels = False
-    if 'right' in hide_gl:
-        gl.right_labels = False
-    if 'left' in hide_gl:
-        gl.left_labels = False
-    gl.xlabel_style = {'size': fontsize, 'color': 'black'} 
-    gl.ylabel_style = {'size': fontsize, 'color': 'black'}
+
+    gl.top_labels = False
+    gl.right_labels = False
+
+    gl.x_inline = False
+    gl.y_inline = False
+
+    # move labels outside the map frame
+    gl.xpadding = 8
+    gl.ypadding = 8
+
+    gl.xlabel_style = {'size': gridline_fontsize}
+    gl.ylabel_style = {'size': gridline_fontsize}
+
+    gl.rotate_labels = False
+
+    return ax, gl
 
 #---------------------------------------------------------------------------
 ## General plot functions
