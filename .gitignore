@@ -24,3 +24,4 @@ variables.csv
 *.npy
 *.log
 *.tif
+*.svg
