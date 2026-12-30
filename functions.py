@@ -154,7 +154,11 @@ def plot_eddy_convex_hull(ax, ds_traj):
 
 def plot_traj_colored_by_inside_eddy(ax, ds, **kwargs):
     labels = {0: "Outside", 1: "Periphery", 2: "Core"}
-    colors = {0: "dodgerblue", 1: "green", 2: "red"}
+    colors = {
+            0: "#0066FF",
+            1: '#00F300',
+            2: '#FD0000'
+            }
     alpha = kwargs.get('alpha', 0.5)
 
     for ii in [0, 1, 2]:
@@ -279,8 +283,10 @@ class VariableLabelFormatter:
     def get_short_label(cls, var, var_table, order_of_mag=0):
         symbol = var_table.loc[var, 'symbol']
         unit = cls.get_unit(var, var_table, order_of_mag=order_of_mag)
-
-        return f"${symbol}\\,{unit}$"
+        if unit == '':
+            return f"${symbol}$"
+        else:
+            return f"${symbol}\\,{unit}$"
     
     @classmethod 
     def get_cmap(cls, var, var_table):
